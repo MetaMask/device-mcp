@@ -2175,7 +2175,7 @@ describe('IdbBackend.snapshot accessibility backend selection', () => {
     mockSupportsApi.mockResolvedValue(false);
     mockExecStrict.mockResolvedValue(JSON.stringify([]));
 
-    await backend.snapshot();
+    const result = await backend.snapshot();
 
     expect(mockExecStrict).toHaveBeenCalledWith(
       '/usr/local/bin/idb',
@@ -2187,6 +2187,7 @@ describe('IdbBackend.snapshot accessibility backend selection', () => {
       expect.arrayContaining(['--api']),
       connectionOptions,
     );
+    expect(result).not.toHaveProperty('warnings');
   });
 
   it('uses the version-chosen --api backend when supported', async () => {
@@ -2200,13 +2201,14 @@ describe('IdbBackend.snapshot accessibility backend selection', () => {
       return JSON.stringify([]);
     });
 
-    await backend.snapshot();
+    const result = await backend.snapshot();
 
     expect(mockExecStrict).toHaveBeenCalledWith(
       '/usr/local/bin/idb',
       describeArgs(['--api', 'axbridge']),
       connectionOptions,
     );
+    expect(result).not.toHaveProperty('warnings');
   });
 
   it('falls back to the complementary backend when the preferred errors', async () => {
@@ -2234,6 +2236,72 @@ describe('IdbBackend.snapshot accessibility backend selection', () => {
       describeArgs(['--api', 'ax']),
       connectionOptions,
     );
+  });
+
+  it('warns not-responding when axbridge does not respond and ax serves the read', async () => {
+    mockSupportsApi.mockResolvedValue(true);
+    mockChooseAxApi.mockReturnValue('axbridge');
+    mockExecStrict.mockImplementation(async (_cmd, args) => {
+      if (args?.includes('describe') && args?.includes('--json')) {
+        return JSON.stringify({ os_version: '27.0', name: 'iPhone' });
+      }
+      if (args?.includes('axbridge')) {
+        throw new Error(
+          'Command failed: idb ui describe-all --api axbridge\nExit code: 1\n' +
+            'stderr: The application did not respond to an accessibility request before it timed out',
+        );
+      }
+      return JSON.stringify([{ type: 'Button', AXUniqueId: 'log-in-button' }]);
+    });
+
+    const result = await backend.snapshot();
+
+    expect(result.warnings).toStrictEqual([
+      'ax-tree-fallback(from=axbridge,to=ax,reason=not-responding)',
+    ]);
+    expect(
+      findElement(result.hierarchy, { identifier: 'log-in-button' }),
+    ).not.toBeNull();
+  });
+
+  it('warns with reason=error when axbridge fails for another reason', async () => {
+    mockSupportsApi.mockResolvedValue(true);
+    mockChooseAxApi.mockReturnValue('axbridge');
+    mockExecStrict.mockImplementation(async (_cmd, args) => {
+      if (args?.includes('describe') && args?.includes('--json')) {
+        return JSON.stringify({ os_version: '27.0', name: 'iPhone' });
+      }
+      if (args?.includes('axbridge')) {
+        throw new Error('axbridge backend requested accessibility failed');
+      }
+      return JSON.stringify([]);
+    });
+
+    const result = await backend.snapshot();
+
+    expect(result.warnings).toStrictEqual([
+      'ax-tree-fallback(from=axbridge,to=ax,reason=error)',
+    ]);
+  });
+
+  it('warns when ax is preferred and axbridge serves the read', async () => {
+    mockSupportsApi.mockResolvedValue(true);
+    mockChooseAxApi.mockReturnValue('ax');
+    mockExecStrict.mockImplementation(async (_cmd, args) => {
+      if (args?.includes('describe') && args?.includes('--json')) {
+        return JSON.stringify({ os_version: '17.4', name: 'iPhone' });
+      }
+      if (args?.includes('axbridge')) {
+        return JSON.stringify([]);
+      }
+      throw new Error('ax backend unavailable');
+    });
+
+    const result = await backend.snapshot();
+
+    expect(result.warnings).toStrictEqual([
+      'ax-tree-fallback(from=ax,to=axbridge,reason=error)',
+    ]);
   });
 
   it('throws when every backend fails', async () => {
@@ -2543,6 +2611,7 @@ describe('IdbBackend.snapshot accessibility backend selection', () => {
       const result = await backend.snapshot();
 
       expect(result.warnings).toStrictEqual([
+        'ax-tree-fallback(from=axbridge,to=ax,reason=error)',
         'ax-tree-truncated(backend=ax,depth=3,nodes=3)',
       ]);
       expect(result.hierarchy).toStrictEqual(
@@ -2738,6 +2807,14 @@ describe('IdbBackend.snapshot accessibility backend selection', () => {
       walk(hierarchy);
       expect(ids.filter((id) => id === 'account-picker')).toHaveLength(1);
       expect(ids).not.toContain('no id');
+    });
+
+    it('adds no fallback warning when axbridge serves the read', async () => {
+      mockApis(async () => JSON.stringify(axTree));
+
+      const result = await backend.snapshot();
+
+      expect(result).not.toHaveProperty('warnings');
     });
 
     it('returns the axbridge tree unchanged when the ax read fails', async () => {
