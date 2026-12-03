@@ -107,9 +107,12 @@ export type LogsResult = {
 
 export type ElementQuery = {
   label?: string;
+  /** Always matched exactly: the whole string, case-sensitive. */
   identifier?: string;
   text?: string;
   type?: string;
+  /** Match `label`, `text` and `type` exactly too, with no partial fallback. */
+  exact?: boolean;
 };
 
 export type DeviceButton = 'home' | 'back' | 'enter' | 'lock';

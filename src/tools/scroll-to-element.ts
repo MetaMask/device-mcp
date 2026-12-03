@@ -23,7 +23,7 @@ export function registerScrollToElementTool(
         identifier: z
           .string()
           .optional()
-          .describe('Identifier/resource-id to match'),
+          .describe('Identifier/resource-id to match exactly'),
         text: z.string().optional().describe('Text content to match'),
         type: z.string().optional().describe('Element type to match'),
         direction: z

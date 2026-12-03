@@ -17,7 +17,10 @@ export function registerLongPressTool(
         'and other long-press interactions. Default duration is 1000ms.',
       inputSchema: {
         label: z.string().optional().describe('Accessibility label'),
-        identifier: z.string().optional().describe('Identifier/resource-id'),
+        identifier: z
+          .string()
+          .optional()
+          .describe('Identifier/resource-id, matched exactly'),
         text: z.string().optional().describe('Text content'),
         type: z.string().optional().describe('Element type'),
         durationMs: z

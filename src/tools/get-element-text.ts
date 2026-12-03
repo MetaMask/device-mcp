@@ -26,7 +26,9 @@ export function registerGetElementTextTool(
         identifier: z
           .string()
           .optional()
-          .describe('Accessibility identifier (iOS) or resource-id (Android)'),
+          .describe(
+            'Accessibility identifier (iOS) or resource-id (Android), matched exactly',
+          ),
         text: z.string().optional().describe('Visible text content'),
         type: z.string().optional().describe('Element type/class name'),
       },

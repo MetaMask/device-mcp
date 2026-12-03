@@ -863,6 +863,11 @@ describe('AdbBackend.tapElement', () => {
     await expect(
       backend.tapElement({ identifier: 'not-on-screen' }),
     ).rejects.toThrow('Element not found');
+    // `io.metamask:id/title` is on screen: only its whole resource-id matches.
+    await expect(backend.tapElement({ identifier: 'title' })).rejects.toThrow(
+      'Element not found',
+    );
+    expect(tapCalls()).toHaveLength(0);
   });
 });
 

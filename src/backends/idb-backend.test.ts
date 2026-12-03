@@ -883,6 +883,27 @@ describe('IdbBackend.tapElement and longPress viewport handling', () => {
     );
   });
 
+  it('does not tap an element whose identifier only contains the requested one', async () => {
+    mockScreen([
+      {
+        type: 'Button',
+        AXLabel: 'Balance',
+        identifier: 'homepage-balance-breakdown-hero',
+        frame: { x: 10, y: 20, width: 100, height: 44 },
+        enabled: true,
+      },
+    ]);
+
+    await expect(
+      backend.tapElement({ identifier: 'homepage-balance-breakdown' }),
+    ).rejects.toThrow('Element not found');
+    expect(mockExecStrict).not.toHaveBeenCalledWith(
+      '/usr/local/bin/idb',
+      expect.arrayContaining(['ui', 'tap']),
+      connectionOptions,
+    );
+  });
+
   it('taps the center of the visible part of a partially scrolled element', async () => {
     mockScreen([
       {
