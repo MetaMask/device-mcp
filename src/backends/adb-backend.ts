@@ -229,6 +229,19 @@ function describeDumpRemediation(failures: string): string {
   );
 }
 
+/**
+ * Quote text for the device shell that `adb shell` runs its argv in.
+ *
+ * `adb shell` joins its arguments into one command line without escaping
+ * them, so text carrying spaces or shell metacharacters must be quoted.
+ *
+ * @param text - The text to quote.
+ * @returns The text in single quotes, with each `'` escaped.
+ */
+function quoteForDeviceShell(text: string): string {
+  return `'${text.replace(/'/gu, `'\\''`)}'`;
+}
+
 export class AdbBackend implements DeviceBackend {
   readonly kind = 'adb' as const;
 
@@ -397,9 +410,15 @@ export class AdbBackend implements DeviceBackend {
     if (text.length === 0) {
       return;
     }
-    // Android input text requires escaping spaces and special chars
-    const escaped = text.replace(/ /gu, '%s').replace(/[&|;<>]/gu, '\\$&');
-    await this.#adb(['shell', 'input', 'text', escaped]);
+    // `input text` reads `%s` as a space, so a literal `%s` is typed in two
+    // calls; everything else is quoted for the device shell.
+    const pieces = text.split('%s');
+    for (const [index, piece] of pieces.entries()) {
+      const quoted = quoteForDeviceShell(
+        `${index > 0 ? 's' : ''}${piece}${index < pieces.length - 1 ? '%' : ''}`,
+      );
+      await this.#adb(['shell', 'input', 'text', quoted]);
+    }
   }
 
   async swipe(
@@ -459,7 +478,7 @@ export class AdbBackend implements DeviceBackend {
       'pm',
       'list',
       'packages',
-      bundleId,
+      quoteForDeviceShell(bundleId),
     ]);
     if (pmResult.includes(bundleId)) {
       return { bundleId, state: 'Installed (not running)' };
@@ -841,7 +860,7 @@ export class AdbBackend implements DeviceBackend {
       'shell',
       'monkey',
       '-p',
-      bundleId,
+      quoteForDeviceShell(bundleId),
       '-c',
       'android.intent.category.LAUNCHER',
       '1',
@@ -849,7 +868,12 @@ export class AdbBackend implements DeviceBackend {
   }
 
   async closeApp(bundleId: string): Promise<void> {
-    await this.#adb(['shell', 'am', 'force-stop', bundleId]);
+    await this.#adb([
+      'shell',
+      'am',
+      'force-stop',
+      quoteForDeviceShell(bundleId),
+    ]);
   }
 
   async pressButton(button: DeviceButton): Promise<void> {
@@ -961,7 +985,7 @@ export class AdbBackend implements DeviceBackend {
   async getLogs(durationSeconds = 30, filter?: string): Promise<LogsResult> {
     const args = ['shell', 'logcat', '-d', '-t', String(durationSeconds)];
     if (filter) {
-      args.push('-e', filter);
+      args.push('-e', quoteForDeviceShell(filter));
     }
     const raw = await this.#adb(args);
     const entries = raw

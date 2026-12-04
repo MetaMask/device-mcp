@@ -914,10 +914,10 @@ describe('AdbBackend.typeText', () => {
 
     await backend.typeText('abc');
 
-    expect(inputCalls().at(-1)).toStrictEqual(['input', 'text', 'abc']);
+    expect(inputCalls().at(-1)).toStrictEqual(['input', 'text', "'abc'"]);
   });
 
-  it('clears the field, then types the escaped text', async () => {
+  it('clears the field, then types the quoted text', async () => {
     await backend.typeText('a b&c');
 
     expect(inputCalls()).toStrictEqual([
@@ -930,8 +930,29 @@ describe('AdbBackend.typeText', () => {
         'KEYCODE_MOVE_END',
       ],
       ['input', 'keyevent', '67'],
-      ['input', 'text', 'a%sb\\&c'],
+      ['input', 'text', "'a b&c'"],
     ]);
+  });
+
+  it.each([
+    ['abc', ["'abc'"]],
+    ['a b', ["'a b'"]],
+    ["a'b", ["'a'\\''b'"]],
+    ['a"b', [`'a"b'`]],
+    ['$HOME', [`'$HOME'`]],
+    ['`id`', ["'`id`'"]],
+    ['!', ["'!'"]],
+    ['\\', ["'\\'"]],
+    ['*', ["'*'"]],
+    ['%', ["'%'"]],
+    ['50%s (ok)?', [`'50%'`, `'s (ok)?'`]],
+    ["a'b$c!d e", ["'a'\\''b$c!d e'"]],
+  ])('quotes %j for the device shell', async (text, expected) => {
+    await backend.typeText(text);
+
+    expect(inputCalls().slice(3)).toStrictEqual(
+      expected.map((argument) => ['input', 'text', argument]),
+    );
   });
 
   it('only clears the field for an empty string', async () => {
