@@ -14,7 +14,8 @@ export function registerLongPressTool(
       title: 'Long Press',
       description:
         'Long press an element. Used for context menus, drag initiation, ' +
-        'and other long-press interactions. Default duration is 1000ms.',
+        'and other long-press interactions. Default duration is 1000ms. ' +
+        '`label`, `text` and `type` match partially (case-insensitive) when no element matches exactly.',
       inputSchema: {
         label: z.string().optional().describe('Accessibility label'),
         identifier: z.string().optional().describe('Identifier/resource-id'),

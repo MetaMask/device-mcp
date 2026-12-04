@@ -863,6 +863,10 @@ describe('AdbBackend.tapElement', () => {
     await expect(
       backend.tapElement({ identifier: 'not-on-screen' }),
     ).rejects.toThrow('Element not found');
+    await expect(backend.tapElement({ identifier: 'title' })).rejects.toThrow(
+      'Element not found',
+    );
+    expect(tapCalls()).toHaveLength(0);
   });
 });
 

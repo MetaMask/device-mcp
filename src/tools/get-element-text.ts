@@ -15,7 +15,8 @@ export function registerGetElementTextTool(
       description:
         'Find an element in the UI hierarchy by query and return its text content (label or value). ' +
         'Specify at least one of: label, identifier, text, type. ' +
-        'Call device_snapshot first to see available elements.',
+        'Call device_snapshot first to see available elements. ' +
+        '`label`, `text` and `type` match partially (case-insensitive) when no element matches exactly.',
       inputSchema: {
         label: z
           .string()

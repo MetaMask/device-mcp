@@ -206,7 +206,11 @@ The `.device-session` file is typically written by the test runner when it creat
 
 ### Element Identification
 
-Elements are identified by accessibility attributes — not internal refs. Matching is **fuzzy**: partial text and case-insensitive matches work. For example, querying `{ label: "Confirm" }` matches an element with label `"Confirm Transaction"`. An exact match anywhere on screen wins over a partial one: `{ identifier: "account-picker" }` matches `account-picker`, not an earlier `account-picker-avatar`.
+Elements are identified by accessibility attributes — not internal refs. Every field in the query must match.
+
+- `identifier` matches exactly and case-sensitively (on Android, the whole resource-id: `io.metamask:id/title`).
+- `label`, `text` (value or label) and `type`: an exact match anywhere on screen wins; otherwise the first partial, case-insensitive match. `{ label: "Confirm" }` matches `"Confirm Transaction"` when no element is labelled `"Confirm"`.
+- `exact: true` (library API only) turns off the partial match.
 
 - **iOS**: accessibility label, accessibility identifier
 - **Android**: content-description, resource-id, text

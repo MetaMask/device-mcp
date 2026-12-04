@@ -3,7 +3,8 @@ import type { UIElement, ElementQuery } from '../backends/types.js';
 /**
  * Finds the element that matches the query. An exact match anywhere in the
  * tree wins over an earlier fuzzy one (`account-picker` must not return
- * `account-picker-avatar`); otherwise the first fuzzy match is returned.
+ * `account-picker-avatar`); otherwise, unless `query.exact`, the first fuzzy
+ * match is returned.
  *
  * @param elements - The hierarchy to search.
  * @param query - The query.
@@ -13,7 +14,10 @@ export function findElement(
   elements: UIElement[],
   query: ElementQuery,
 ): UIElement | null {
-  return findFirst(elements, query, true) ?? findFirst(elements, query, false);
+  return (
+    findFirst(elements, query, true) ??
+    (query.exact ? null : findFirst(elements, query, false))
+  );
 }
 
 /**
@@ -72,8 +76,8 @@ export function findAncestors(
 /**
  * @param element - The element.
  * @param query - The query. Every given field must match.
- * @param exact - Require equal strings instead of a fuzzy match
- * (case-insensitive, contains). Default false.
+ * @param exact - Require equal strings for `label`, `text` and `type` instead
+ * of a fuzzy match (case-insensitive, contains). Default false.
  * @returns True when the element matches.
  */
 export function matchesQuery(
@@ -82,7 +86,7 @@ export function matchesQuery(
   exact = false,
 ): boolean {
   const match = exact ? exactMatch : fuzzyMatch;
-  if (query.identifier && !match(element.identifier, query.identifier)) {
+  if (query.identifier && !exactMatch(element.identifier, query.identifier)) {
     return false;
   }
   if (query.label && !match(element.label, query.label)) {

@@ -117,6 +117,7 @@ export type ElementQuery = {
   identifier?: string;
   text?: string;
   type?: string;
+  exact?: boolean;
 };
 
 export type DeviceButton = 'home' | 'back' | 'enter' | 'lock';

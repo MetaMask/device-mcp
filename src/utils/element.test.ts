@@ -62,9 +62,15 @@ describe('matchesQuery', () => {
     expect(matchesQuery(el, { label: 'confirm trans' })).toBe(true);
   });
 
-  it('matches partial identifier', () => {
+  it('matches the identifier exactly and case-sensitively', () => {
     const el = makeElement({ identifier: 'io.metamask:id/submit-btn' });
-    expect(matchesQuery(el, { identifier: 'submit-btn' })).toBe(true);
+    expect(matchesQuery(el, { identifier: 'io.metamask:id/submit-btn' })).toBe(
+      true,
+    );
+    expect(matchesQuery(el, { identifier: 'submit-btn' })).toBe(false);
+    expect(matchesQuery(el, { identifier: 'IO.METAMASK:ID/SUBMIT-BTN' })).toBe(
+      false,
+    );
   });
 
   it('matches only equal strings when exact', () => {
@@ -135,28 +141,67 @@ describe('findElement', () => {
     expect(findElement(elements, { text: 'Send' })?.value).toBe('Send');
   });
 
-  it('falls back to the first partial match when nothing matches exactly', () => {
+  it('falls back to the first partial label or text match when nothing matches exactly', () => {
     const elements = [
-      makeElement({ identifier: 'io.metamask:id/submit-btn' }),
-      makeElement({ identifier: 'submit-btn-2' }),
+      makeElement({ label: 'Send feedback' }),
+      makeElement({ label: 'Resend', value: 'Resend' }),
     ];
-    expect(
-      findElement(elements, { identifier: 'submit-btn' })?.identifier,
-    ).toBe('io.metamask:id/submit-btn');
-    expect(
-      findElement(elements, { identifier: 'SUBMIT-BTN-2' })?.identifier,
-    ).toBe('submit-btn-2');
+    expect(findElement(elements, { label: 'send' })?.label).toBe(
+      'Send feedback',
+    );
+    expect(findElement(elements, { text: 'RESEND' })?.label).toBe('Resend');
   });
 
-  it('requires every field to match exactly for the exact pass', () => {
+  it('never matches a missing identifier to one that contains it', () => {
+    const elements = [
+      makeElement({ identifier: 'homepage-balance-breakdown-hero' }),
+      makeElement({ identifier: 'io.metamask:id/submit-btn' }),
+      makeElement({ identifier: 'account-picker-avatar' }),
+    ];
+    expect(
+      findElement(elements, { identifier: 'homepage-balance-breakdown' }),
+    ).toBeNull();
+    expect(findElement(elements, { identifier: 'submit-btn' })).toBeNull();
+    expect(findElement(elements, { identifier: 'account-picker' })).toBeNull();
+    expect(
+      findElement(elements, { identifier: 'ACCOUNT-PICKER-AVATAR' }),
+    ).toBeNull();
+    expect(
+      findElement(elements, { identifier: 'account-picker-avatar' })
+        ?.identifier,
+    ).toBe('account-picker-avatar');
+  });
+
+  it('keeps the identifier exact when the label falls back to a partial match', () => {
     const elements = [
       makeElement({ identifier: 'btn-long', label: 'Go' }),
       makeElement({ identifier: 'btn', label: 'Go now' }),
     ];
-    // No element matches both fields exactly, so the first fuzzy match wins.
     expect(
       findElement(elements, { identifier: 'btn', label: 'Go' })?.identifier,
-    ).toBe('btn-long');
+    ).toBe('btn');
+  });
+
+  it('has no partial fallback when the query is exact', () => {
+    const elements = [
+      makeElement({ type: 'StaticText', label: 'Send feedback' }),
+      makeElement({ type: 'Button', label: 'Send', value: '2' }),
+    ];
+    expect(
+      findElement(elements, { label: 'Send', type: 'Button', exact: true })
+        ?.value,
+    ).toBe('2');
+    expect(findElement(elements, { label: 'Send', exact: true })?.value).toBe(
+      '2',
+    );
+    expect(
+      findElement(elements, { label: 'send', type: 'Button', exact: true }),
+    ).toBeNull();
+    expect(
+      findElement(elements, { label: 'Send', type: 'StaticText', exact: true }),
+    ).toBeNull();
+    expect(findElement(elements, { text: 'feedback', exact: true })).toBeNull();
+    expect(findElement(elements, { type: 'Butt', exact: true })).toBeNull();
   });
 
   it('returns null when not found', () => {

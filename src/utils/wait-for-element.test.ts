@@ -117,6 +117,19 @@ describe('pollForElement', () => {
     now.mockRestore();
   });
 
+  it('times out when only an identifier that contains the requested one is on screen', async () => {
+    const snapshot = reads(
+      screen(
+        { ...sheetButton(500), identifier: 'confirm-footer' },
+        { ...sheetButton(600), identifier: 'Confirm' },
+      ),
+    );
+
+    await expect(pollForElement(snapshot, query, 30, 5)).rejects.toThrow(
+      'Timed out waiting for element',
+    );
+  });
+
   it('throws when the element does not appear before the timeout', async () => {
     const snapshot = reads(screen());
 

@@ -15,7 +15,8 @@ export function registerWaitForTool(
       description:
         'Poll the UI hierarchy until an element matching the query appears ' +
         '(and, when it appears during the wait, stops moving). ' +
-        'Useful for waiting on transitions, loading states, or navigation.',
+        'Useful for waiting on transitions, loading states, or navigation. ' +
+        '`label`, `text` and `type` match partially (case-insensitive) when no element matches exactly.',
       inputSchema: {
         label: z.string().optional().describe('Accessibility label to match'),
         identifier: z
