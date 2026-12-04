@@ -31,6 +31,7 @@ import {
   visibleCenter,
 } from '../utils/element.js';
 import { execStrict, exec } from '../utils/exec.js';
+import type { ExecSecret } from '../utils/exec.js';
 import { hitsTarget, TargetObscuredError } from '../utils/hit-test.js';
 import {
   hardenArtifactFile,
@@ -252,12 +253,16 @@ export class IdbBackend implements DeviceBackend {
     await this.#disposing;
   }
 
-  async #execStrict(command: string, args: string[]): Promise<string> {
+  async #execStrict(
+    command: string,
+    args: string[],
+    secret?: ExecSecret,
+  ): Promise<string> {
     if (command !== this.#idbPath) {
-      return execStrict(command, args);
+      return execStrict(command, args, { secret });
     }
     return this.#idb(args, async () =>
-      execStrict(command, args, { env: this.#connection.env }),
+      execStrict(command, args, { env: this.#connection.env, secret }),
     );
   }
 
@@ -775,13 +780,11 @@ export class IdbBackend implements DeviceBackend {
     if (text.length === 0) {
       return;
     }
-    await this.#execStrict(this.#idbPath, [
-      'ui',
-      'text',
+    await this.#execStrict(
+      this.#idbPath,
+      ['ui', 'text', text, '--udid', this.#udid],
       text,
-      '--udid',
-      this.#udid,
-    ]);
+    );
   }
 
   async swipe(

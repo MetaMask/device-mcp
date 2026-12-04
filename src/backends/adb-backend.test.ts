@@ -1,4 +1,5 @@
 /* eslint-disable n/no-process-env -- these tests toggle DEVICE_MCP_ADB_SNAPSHOT to exercise snapshot-mode selection */
+import { execFile } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -26,6 +27,11 @@ import * as execModule from '../utils/exec.js';
 vi.mock('node:fs/promises', () => ({
   readFile: vi.fn(),
   readdir: vi.fn(),
+}));
+
+vi.mock('node:child_process', () => ({
+  execFile: vi.fn(),
+  spawn: vi.fn(),
 }));
 
 vi.mock('../utils/exec.js', () => ({
@@ -56,7 +62,14 @@ vi.mock('./webview-cdp.js', () => ({
 
 const mockExecStrict = vi.mocked(execModule.execStrict);
 const mockExec = vi.mocked(execModule.exec);
+const mockExecFile = vi.mocked(execFile);
 const mockReadFile = vi.mocked(readFile);
+
+type ExecFileCallback = (
+  error: (Error & { code?: string }) | null,
+  stdout: string,
+  stderr: string,
+) => void;
 const mockEnsureHelperInstalled = vi.mocked(ensureHelperInstalled);
 const mockAssertInstalledHelperTrusted = vi.mocked(
   assertInstalledHelperTrusted,
@@ -652,15 +665,11 @@ describe('AdbBackend.tapElement', () => {
     expect(
       mockExecStrict.mock.calls.map(([, args]) => args?.[3]),
     ).toStrictEqual(['wm', 'input']);
-    expect(mockExecStrict).toHaveBeenCalledWith('adb', [
-      '-s',
-      'emulator-5554',
-      'shell',
-      'input',
-      'tap',
-      '300',
-      '230',
-    ]);
+    expect(mockExecStrict).toHaveBeenCalledWith(
+      'adb',
+      ['-s', 'emulator-5554', 'shell', 'input', 'tap', '300', '230'],
+      { secret: undefined },
+    );
   });
 
   it('reads the screen size once per backend', async () => {
@@ -813,6 +822,7 @@ describe('AdbBackend.tapElement', () => {
         [
           'adb',
           ['-s', 'emulator-5554', 'shell', 'dumpsys', 'window', 'InputMethod'],
+          { secret: undefined },
         ],
       ]);
       expect(tapCalls()).toHaveLength(0);
@@ -932,6 +942,41 @@ describe('AdbBackend.typeText', () => {
       ['input', 'keyevent', '67'],
       ['input', 'text', 'a%sb\\&c'],
     ]);
+    expect(mockExecStrict).toHaveBeenCalledWith(
+      'adb',
+      ['-s', 'emulator-5554', 'shell', 'input', 'text', 'a%sb\\&c'],
+      { secret: ['a b&c', 'a%sb\\&c'] },
+    );
+  });
+
+  it('masks the typed text when input text fails', async () => {
+    // Real execStrict: the failure under test is the one built from argv and
+    // stderr, not a mock's error.
+    const { execStrict: runExecStrict } =
+      await vi.importActual<typeof execModule>('../utils/exec.js');
+    mockExecStrict.mockImplementation(runExecStrict);
+    mockExecFile.mockImplementation((_command, args, _options, callback) => {
+      const failing = args?.includes('text') ?? false;
+      const child = {
+        exitCode: failing ? 1 : 0,
+      } as unknown as ReturnType<typeof execFile>;
+      process.nextTick(() => {
+        (callback as ExecFileCallback)(
+          failing ? Object.assign(new Error('exit 1'), { code: 'ERR' }) : null,
+          '',
+          failing ? 'Error: cannot type hunter2%sx' : '',
+        );
+      });
+      return child;
+    });
+
+    const failure = await backend.typeText('hunter2 x').then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+
+    expect(String(failure)).not.toContain('hunter2');
+    expect(String(failure)).toContain('•••');
   });
 
   it('only clears the field for an empty string', async () => {
@@ -1033,12 +1078,16 @@ describe('AdbBackend.dismissKeyboard', () => {
 
     await backend.dismissKeyboard();
 
-    expect(mockExecStrict).toHaveBeenCalledWith('adb', [
-      '-s',
-      'emulator-5554',
-      'shell',
-      'dumpsys input_method | grep -m1 mInputShown || true',
-    ]);
+    expect(mockExecStrict).toHaveBeenCalledWith(
+      'adb',
+      [
+        '-s',
+        'emulator-5554',
+        'shell',
+        'dumpsys input_method | grep -m1 mInputShown || true',
+      ],
+      { secret: undefined },
+    );
   });
 
   it('sends ESCAPE and checks that the keyboard hid', async () => {
@@ -2068,6 +2117,9 @@ describe('AdbBackend clipboard', () => {
     expect(args.slice(0, 2)).toStrictEqual(['-s', 'emulator-5554']);
     const encoded = args[args.indexOf('textB64') + 1];
     expect(Buffer.from(encoded, 'base64').toString('utf8')).toBe(SECRET);
+    expect(mockExec.mock.calls[0]?.[2]).toMatchObject({
+      secret: [SECRET, encoded],
+    });
   });
 
   it('installs and trust-checks the helper before writing', async () => {
