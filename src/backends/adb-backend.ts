@@ -230,13 +230,10 @@ function describeDumpRemediation(failures: string): string {
 }
 
 /**
- * Quote text for the device shell that `adb shell` runs its argv in.
- *
- * `adb shell` joins its arguments into one command line without escaping
- * them, so text carrying spaces or shell metacharacters must be quoted.
+ * Single-quotes text for the device shell: `adb shell` joins its argv unescaped.
  *
  * @param text - The text to quote.
- * @returns The text in single quotes, with each `'` escaped.
+ * @returns The quoted text.
  */
 function quoteForDeviceShell(text: string): string {
   return `'${text.replace(/'/gu, `'\\''`)}'`;
