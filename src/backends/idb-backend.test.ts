@@ -1846,6 +1846,133 @@ describe('IdbBackend tap hit-test', () => {
   });
 });
 
+describe('IdbBackend.dismissAlert', () => {
+  const udid = 'AAAA1111-BBBB-CCCC-DDDD-EEEE2222FFFF';
+  let backend: IdbBackend;
+
+  const element = (
+    type: string,
+    label: string,
+    frame: [number, number, number, number],
+    children?: Record<string, unknown>[],
+  ): Record<string, unknown> => ({
+    type,
+    AXLabel: label,
+    frame: { x: frame[0], y: frame[1], width: frame[2], height: frame[3] },
+    ...(children && { children }),
+  });
+  const ok = element('Button', 'OK', [201, 466, 165, 44]);
+  const cancel = element('Button', 'Cancel', [36, 466, 165, 44]);
+  const appScreen = [
+    element('Button', 'Tokens', [0, 300, 201, 44]),
+    element('Button', 'Notifications', [201, 300, 201, 44]),
+    element('Button', 'Continue', [16, 800, 370, 48]),
+    element('Button', 'Allow', [16, 700, 370, 48]),
+  ];
+  const alert = (buttons: Record<string, unknown>[]): Record<string, unknown> =>
+    element(
+      'Alert',
+      '',
+      [36, 360, 330, 150],
+      [
+        element(
+          'StaticText',
+          'Open in \u201cMetaMask\u201d?',
+          [52, 380, 298, 22],
+        ),
+        ...buttons,
+      ],
+    );
+
+  const showScreen = (
+    screen: Record<string, unknown>[],
+    hitAtPoint: (x: number, y: number) => Record<string, unknown>,
+  ): void => {
+    mockExecStrict.mockImplementation(async (_cmd, args) => {
+      if (args?.[0] === 'describe' && args.includes('--json')) {
+        return JSON.stringify({
+          os_version: '26.5',
+          screen_dimensions: { width_points: 402, height_points: 874 },
+        });
+      }
+      if (args?.[1] === 'describe-all') {
+        return JSON.stringify([
+          element('Application', 'MetaMask', [0, 0, 402, 874], screen),
+        ]);
+      }
+      if (args?.[1] === 'describe-point') {
+        return JSON.stringify(hitAtPoint(Number(args[2]), Number(args[3])));
+      }
+      return '';
+    });
+  };
+  const hitButtons = (x: number): Record<string, unknown> =>
+    x > 201 ? ok : cancel;
+
+  const tapCalls = (): unknown[][] =>
+    mockExecStrict.mock.calls
+      .filter(([, args]) => args?.[1] === 'tap')
+      .map(([, args]) => args.slice(2, 4));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    connectionState.alive = true;
+    mockSupportsApi.mockResolvedValue(true);
+    mockSupportsNested.mockResolvedValue(true);
+    mockExec.mockResolvedValue({ exitCode: 0, stdout: '', stderr: '' });
+    backend = new IdbBackend(udid);
+  });
+
+  it.each([true, false])(
+    'refuses with no alert on screen (accept: %s) and taps nothing',
+    async (accept) => {
+      showScreen(appScreen, hitButtons);
+
+      await expect(backend.dismissAlert(accept)).rejects.toThrow(
+        'No alert on screen',
+      );
+      expect(tapCalls()).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    [true, ['284', '488']],
+    [false, ['119', '488']],
+  ])(
+    'taps the alert button (accept: %s), not a matching label behind it',
+    async (accept, point) => {
+      showScreen([...appScreen, alert([cancel, ok])], hitButtons);
+
+      await backend.dismissAlert(accept);
+
+      expect(tapCalls()).toStrictEqual([point]);
+    },
+  );
+
+  it('refuses when only a button outside the alert matches', async () => {
+    showScreen(
+      [...appScreen, alert([element('Button', 'Later', [36, 466, 330, 44])])],
+      hitButtons,
+    );
+
+    await expect(backend.dismissAlert(true)).rejects.toThrow(
+      'No alert button found in the alert',
+    );
+    expect(tapCalls()).toHaveLength(0);
+  });
+
+  it('refuses when something covers the alert button', async () => {
+    showScreen([...appScreen, alert([cancel, ok])], () =>
+      element('Button', 'Tools', [260, 440, 80, 80]),
+    );
+
+    await expect(backend.dismissAlert(true)).rejects.toBeInstanceOf(
+      TargetObscuredError,
+    );
+    expect(tapCalls()).toHaveLength(0);
+  });
+});
+
 describe('IdbBackend device description cache', () => {
   const udid = 'AAAA1111-BBBB-CCCC-DDDD-EEEE2222FFFF';
   let backend: IdbBackend;
