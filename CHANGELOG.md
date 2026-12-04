@@ -9,10 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.11.0]
 
-### Uncategorized
+### Added
+
+- feat: warn when an iOS snapshot falls back from axbridge ([#67](https://github.com/MetaMask/device-mcp/pull/67))
+
+### Fixed
 
 - fix: match element identifiers exactly ([#68](https://github.com/MetaMask/device-mcp/pull/68))
-- feat: warn when an iOS snapshot falls back from axbridge ([#67](https://github.com/MetaMask/device-mcp/pull/67))
 
 ## [0.10.0]
 
