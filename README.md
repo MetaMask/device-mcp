@@ -206,11 +206,11 @@ The `.device-session` file is typically written by the test runner when it creat
 
 ### Element Identification
 
-Elements are identified by accessibility attributes — not internal refs. Every field given in the query must match:
+Elements are identified by accessibility attributes — not internal refs. Every field in the query must match.
 
-- `identifier` matches **exactly**: the whole string, case-sensitive. `{ identifier: "account-picker" }` never matches `account-picker-avatar`; when no element has that identifier, the query finds nothing (taps fail with `Element not found`, waits time out). On Android, use the whole resource-id (`io.metamask:id/title`, not `title`).
-- `label`, `text` (the element's value or label) and `type` match **fuzzily**: an exact match anywhere on screen wins; otherwise the first element whose field equals the query ignoring case, or contains it, matches. For example, `{ label: "Confirm" }` matches an element with label `"Confirm Transaction"` when no element is labelled exactly `"Confirm"`.
-- `exact: true` (library API, not an MCP tool parameter) turns off the fuzzy fallback: `label`, `text` and `type` must then equal the element's value too.
+- `identifier` matches exactly and case-sensitively (on Android, the whole resource-id: `io.metamask:id/title`).
+- `label`, `text` (value or label) and `type`: an exact match anywhere on screen wins; otherwise the first partial, case-insensitive match. `{ label: "Confirm" }` matches `"Confirm Transaction"` when no element is labelled `"Confirm"`.
+- `exact: true` (library API only) turns off the partial match.
 
 - **iOS**: accessibility label, accessibility identifier
 - **Android**: content-description, resource-id, text

@@ -17,13 +17,14 @@ export function registerScrollToElementTool(
         '(being in the UI tree is not enough), and report how many swipes ' +
         'it took. Fails when the element is not in view after maxAttempts ' +
         'swipes or the screen stops moving. ' +
-        'Specify at least one of: label, identifier, text, type.',
+        'Specify at least one of: label, identifier, text, type. ' +
+        '`label`, `text` and `type` match partially (case-insensitive) when no element matches exactly.',
       inputSchema: {
         label: z.string().optional().describe('Accessibility label to match'),
         identifier: z
           .string()
           .optional()
-          .describe('Identifier/resource-id to match exactly'),
+          .describe('Identifier/resource-id to match'),
         text: z.string().optional().describe('Text content to match'),
         type: z.string().optional().describe('Element type to match'),
         direction: z

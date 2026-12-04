@@ -2,9 +2,9 @@ import type { UIElement, ElementQuery } from '../backends/types.js';
 
 /**
  * Finds the element that matches the query. An exact match anywhere in the
- * tree wins over an earlier fuzzy one (`label: 'Send'` must not return
- * `Send feedback`); otherwise, unless `query.exact`, the first fuzzy match is
- * returned. The identifier is always matched exactly (see `matchesQuery`).
+ * tree wins over an earlier fuzzy one (`account-picker` must not return
+ * `account-picker-avatar`); otherwise, unless `query.exact`, the first fuzzy
+ * match is returned.
  *
  * @param elements - The hierarchy to search.
  * @param query - The query.
@@ -77,9 +77,7 @@ export function findAncestors(
  * @param element - The element.
  * @param query - The query. Every given field must match.
  * @param exact - Require equal strings for `label`, `text` and `type` instead
- * of a fuzzy match (case-insensitive, contains). Default false. The
- * identifier is always matched exactly: a missing test ID must not match
- * another one that contains it.
+ * of a fuzzy match (case-insensitive, contains). Default false.
  * @returns True when the element matches.
  */
 export function matchesQuery(
