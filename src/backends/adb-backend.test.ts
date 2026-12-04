@@ -2190,3 +2190,127 @@ describe('AdbBackend clipboard', () => {
     await expect(backend.getClipboard()).rejects.toThrow(/not supported/u);
   });
 });
+
+describe('AdbBackend.dismissAlert', () => {
+  let backend: AdbBackend;
+
+  const node = (attrs: string, children = ''): string =>
+    children
+      ? `<node ${attrs} visible-to-user="true">${children}</node>`
+      : `<node ${attrs} visible-to-user="true" />`;
+  const window = (index: number, layer: number, content: string): string =>
+    node(
+      `window-index="${index}" window-type="1" window-layer="${layer}" window-bounds="[0,0][1080,2400]" class="android.widget.FrameLayout" drawing-order="0" bounds="[0,0][1080,2400]"`,
+      content,
+    );
+  const button = (text: string, bounds: string, id = ''): string =>
+    node(
+      `text="${text}" resource-id="${id}" class="android.widget.Button" clickable="true" drawing-order="1" bounds="${bounds}"`,
+    );
+  const appWindow = window(
+    0,
+    0,
+    [
+      button('Tokens', '[0,300][540,400]'),
+      button('Notifications', '[540,300][1080,400]'),
+      button('Continue', '[0,2200][1080,2300]'),
+      button('Allow', '[0,1900][1080,2000]'),
+    ].join(''),
+  );
+  const dialog = (buttons: string): string =>
+    window(
+      1,
+      1,
+      node(
+        'resource-id="android:id/content" class="android.widget.FrameLayout" drawing-order="1" bounds="[28,503][1052,1076]"',
+        node(
+          'text="Device name" resource-id="com.android.settings:id/alertTitle" class="android.widget.TextView" drawing-order="1" bounds="[133,592][947,677]"',
+        ) + buttons,
+      ),
+    );
+  const okCancel =
+    button('Cancel', '[596,876][792,1002]', 'android:id/button2') +
+    button('OK', '[813,876][946,1002]', 'android:id/button1');
+
+  const tapCalls = (): unknown[][] =>
+    mockExecStrict.mock.calls.filter(([, args]) => args?.includes('tap'));
+
+  const showScreen = (...windows: string[]): void => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0">${windows.join('')}</hierarchy>`;
+    mockExecStrict.mockImplementation(async (_cmd, args) => {
+      if (args?.includes('wm')) {
+        return 'Physical size: 1080x2400';
+      }
+      return args?.includes('cat') ? xml : '';
+    });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.DEVICE_MCP_ADB_SNAPSHOT = 'dump';
+    backend = new AdbBackend('emulator-5556');
+  });
+
+  afterEach(() => {
+    delete process.env.DEVICE_MCP_ADB_SNAPSHOT;
+  });
+
+  it.each([true, false])(
+    'refuses with no alert on screen (accept: %s) and taps nothing',
+    async (accept) => {
+      showScreen(appWindow);
+
+      await expect(backend.dismissAlert(accept)).rejects.toThrow(
+        'No alert on screen',
+      );
+      expect(tapCalls()).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    [true, ['880', '939']],
+    [false, ['694', '939']],
+  ])(
+    'taps the alert button (accept: %s), not a matching label behind it',
+    async (accept, point) => {
+      showScreen(appWindow, dialog(okCancel));
+
+      await backend.dismissAlert(accept);
+
+      expect(tapCalls()).toStrictEqual([
+        ['adb', ['-s', 'emulator-5556', 'shell', 'input', 'tap', ...point]],
+      ]);
+    },
+  );
+
+  it('refuses when only a button outside the alert matches', async () => {
+    showScreen(
+      appWindow,
+      dialog(button('Later', '[596,876][792,1002]', 'android:id/button2')),
+    );
+
+    await expect(backend.dismissAlert(true)).rejects.toThrow(
+      'No alert button found in the alert',
+    );
+    expect(tapCalls()).toHaveLength(0);
+  });
+
+  it('refuses when something covers the alert button', async () => {
+    showScreen(
+      appWindow,
+      dialog(okCancel),
+      window(
+        2,
+        2,
+        node(
+          'content-desc="Tools" class="android.widget.ImageView" drawing-order="1" bounds="[800,850][960,1030]"',
+        ),
+      ),
+    );
+
+    await expect(backend.dismissAlert(true)).rejects.toMatchObject({
+      code: 'TARGET_OBSCURED',
+    });
+    expect(tapCalls()).toHaveLength(0);
+  });
+});
