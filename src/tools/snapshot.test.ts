@@ -64,8 +64,8 @@ describe('registerSnapshotTool', () => {
       vi.fn().mockResolvedValue({
         ...snapshotResult,
         warnings: [
+          'ax-tree-fallback(from=axbridge,to=ax,reason=not-responding)',
           'ax-tree-truncated(backend=axbridge-exclusive,depth=51,nodes=166)',
-          'other-warning',
         ],
       }),
     );
@@ -73,7 +73,7 @@ describe('registerSnapshotTool', () => {
     expect(result.content[0].text.split('\n').slice(0, 4)).toStrictEqual([
       'Platform: ios',
       'Timestamp: 2026-11-16T00:00:00.000Z',
-      'Warnings: ax-tree-truncated(backend=axbridge-exclusive,depth=51,nodes=166); other-warning',
+      'Warnings: ax-tree-fallback(from=axbridge,to=ax,reason=not-responding); ax-tree-truncated(backend=axbridge-exclusive,depth=51,nodes=166)',
       'Elements:',
     ]);
   });

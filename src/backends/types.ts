@@ -49,6 +49,13 @@ export type SnapshotResult = {
    *   none), `depth` the deepest level and `nodes` the number of elements of
    *   the tree that came back. Only reported when the idb client supports
    *   `describe-all --format complete`.
+   * - `ax-tree-fallback(from=<api>,to=<api>,reason=<not-responding|error>)`
+   *   (iOS): the preferred `--api` backend failed and another one served the
+   *   read, so `hierarchy` is that backend's view, not the preferred full
+   *   hierarchy. `from` is the preferred backend (`axbridge` on iOS 18+,
+   *   `ax` before), `to` the one that served the read, and `reason` is
+   *   `not-responding` when the preferred error says the app did not respond
+   *   to an accessibility request, otherwise `error`.
    */
   warnings?: string[];
 };

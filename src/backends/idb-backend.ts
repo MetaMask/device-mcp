@@ -440,7 +440,9 @@ export class IdbBackend implements DeviceBackend {
    *
    * When the idb client supports it, the read uses `--format complete`, which
    * also reports whether the companion cut the tree at its size bound; a cut
-   * tree adds an `ax-tree-truncated` warning (see `SnapshotResult.warnings`).
+   * tree adds an `ax-tree-truncated` warning. A read served by a backend other
+   * than the preferred one adds an `ax-tree-fallback` warning (both are
+   * documented on `SnapshotResult.warnings`).
    *
    * @returns The snapshot.
    */
@@ -454,7 +456,7 @@ export class IdbBackend implements DeviceBackend {
             env: this.#connection.env,
           }).catch(() => undefined)
         : undefined;
-    const { raw, api, read } = await this.#describeAll(apis);
+    const { raw, api, read, preferredError } = await this.#describeAll(apis);
     let { hierarchy } = read;
     const extra = await supplement;
     if (api === 'axbridge' && extra !== undefined) {
@@ -464,15 +466,19 @@ export class IdbBackend implements DeviceBackend {
       );
     }
     this.#lastHierarchy = hierarchy;
-    const warnings = read.truncated
-      ? [truncationWarning(read.backend, read.hierarchy)]
-      : undefined;
+    const warnings: string[] = [];
+    if (apis[0] !== null && api !== null && api !== apis[0]) {
+      warnings.push(fallbackWarning(apis[0], api, preferredError));
+    }
+    if (read.truncated) {
+      warnings.push(truncationWarning(read.backend, read.hierarchy));
+    }
     return {
       platform: 'ios',
       hierarchy,
       raw,
       timestamp: Date.now(),
-      ...(warnings && { warnings }),
+      ...(warnings.length > 0 && { warnings }),
     };
   }
 
@@ -532,22 +538,32 @@ export class IdbBackend implements DeviceBackend {
    *
    * @param apis - The `--api` values to try, in order.
    * @returns The raw output of the first backend that succeeds, its parsed
-   * read, and that backend.
+   * read, that backend, and the preferred backend's error when a later one
+   * served the read.
    * @throws When every attempted backend fails.
    */
   async #describeAll(apis: ('ax' | 'axbridge' | null)[]): Promise<{
     raw: string;
     read: IdbDescribeAll;
     api: 'ax' | 'axbridge' | null;
+    preferredError?: unknown;
   }> {
+    let preferredError: unknown;
     let lastError: unknown;
-    for (const api of apis) {
+    for (const [index, api] of apis.entries()) {
       try {
-        return { ...(await this.#describeAllOnce(api)), api };
+        return {
+          ...(await this.#describeAllOnce(api)),
+          api,
+          ...(index > 0 && { preferredError }),
+        };
       } catch (error) {
         if (error instanceof IdbUnavailableError) {
           // Already reconnected and retried; another --api will not help.
           throw error;
+        }
+        if (index === 0) {
+          preferredError = error;
         }
         lastError = error;
       }
@@ -1428,6 +1444,28 @@ function truncationWarning(
     `nodes=${nodes}`,
   ];
   return `ax-tree-truncated(${details.join(',')})`;
+}
+
+/** The idb error text when the app does not answer an accessibility request. */
+const NOT_RESPONDING = 'did not respond to an accessibility request';
+
+/**
+ * The `ax-tree-fallback` warning of a read served by a backend other than the
+ * preferred one (format documented on `SnapshotResult.warnings`).
+ *
+ * @param from - The preferred `--api`.
+ * @param to - The `--api` that served the read.
+ * @param error - The preferred backend's error.
+ * @returns The warning.
+ */
+function fallbackWarning(
+  from: 'ax' | 'axbridge',
+  to: 'ax' | 'axbridge',
+  error: unknown,
+): string {
+  const text = error instanceof Error ? error.message : String(error);
+  const reason = text.includes(NOT_RESPONDING) ? 'not-responding' : 'error';
+  return `ax-tree-fallback(from=${from},to=${to},reason=${reason})`;
 }
 
 /**
