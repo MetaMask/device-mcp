@@ -1,7 +1,7 @@
 import * as childProcess from 'node:child_process';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import { exec, execStrict, isCommandAvailable } from './exec.js';
+import { exec, execStrict, isCommandAvailable, REDACTED } from './exec.js';
 
 vi.mock('node:child_process', () => ({
   execFile: vi.fn(),
@@ -138,6 +138,58 @@ describe('execStrict', () => {
     await expect(execStrict('cmd', ['arg'])).rejects.toThrow(
       'Command failed: cmd arg',
     );
+  });
+
+  it.each([
+    {
+      form: 'raw',
+      command: 'idb',
+      args: ['ui', 'text', 'hunter2 x', '--udid', 'UDID'],
+      secret: 'hunter2 x',
+      stderr: 'idb: could not type "hunter2 x"',
+    },
+    {
+      form: 'escaped',
+      command: 'adb',
+      args: ['-s', 'emulator-5556', 'shell', 'input', 'text', 'hunter2%sx'],
+      secret: ['hunter2 x', 'hunter2%sx'],
+      stderr: 'adb: cannot type hunter2%sx',
+    },
+  ])(
+    'masks a secret in its $form argv form and in stderr',
+    async (testCase) => {
+      const error = Object.assign(new Error('exit 1'), { code: 'ERR' });
+      simulateExecFile(error, '', testCase.stderr, 1);
+
+      const failure = await execStrict(testCase.command, testCase.args, {
+        secret: testCase.secret,
+      }).then(
+        () => null,
+        (caught: unknown) => caught,
+      );
+
+      expect(String(failure)).not.toContain('hunter2');
+      expect(String(failure)).toContain(REDACTED);
+    },
+  );
+
+  it('ignores an empty secret', async () => {
+    const error = Object.assign(new Error('exit 1'), { code: 'ERR' });
+    simulateExecFile(error, '', 'boom', 1);
+
+    await expect(
+      execStrict('cmd', ['hunter2 x'], { secret: '' }),
+    ).rejects.toThrow('Command failed: cmd hunter2 x');
+  });
+
+  it('returns stdout unchanged when a secret-bearing call succeeds', async () => {
+    simulateExecFile(null, 'hunter2 x', '', 0);
+
+    const stdout = await execStrict('cmd', ['hunter2 x'], {
+      secret: 'hunter2 x',
+    });
+
+    expect(stdout).toBe('hunter2 x');
   });
 });
 

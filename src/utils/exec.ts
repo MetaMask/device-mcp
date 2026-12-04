@@ -6,21 +6,43 @@ export type ExecResult = {
   exitCode: number;
 };
 
+/** Mask substituted for secret text in failure messages. */
+export const REDACTED = '•••';
+
+export type ExecSecret = string | readonly string[];
+
+export type ExecOptions = ExecFileOptions & {
+  timeoutMs?: number;
+  /**
+   * Text that must not appear in a failure message, in every form it takes on
+   * argv. The raw text alone does not cover the escaped argv element (for
+   * example `adb shell input text`), so callers pass both.
+   */
+  secret?: ExecSecret;
+};
+
+function maskSecrets(text: string, secret: ExecSecret | undefined): string {
+  const secrets = typeof secret === 'string' ? [secret] : (secret ?? []);
+  return secrets
+    .filter((value) => value.length > 0)
+    .reduce((masked, value) => masked.split(value).join(REDACTED), text);
+}
+
 /**
  * Execute a command and return stdout/stderr/exitCode.
  * Rejects only on spawn failure — non-zero exit codes are returned, not thrown.
  *
  * @param command - The command to execute.
  * @param args - Arguments to pass to the command.
- * @param options - Execution options including timeoutMs.
+ * @param options - Execution options including timeoutMs and secret.
  * @returns The stdout, stderr, and exit code.
  */
 export async function exec(
   command: string,
   args: string[],
-  options?: ExecFileOptions & { timeoutMs?: number },
+  options?: ExecOptions,
 ): Promise<ExecResult> {
-  const { timeoutMs = 30_000, ...execOptions } = options ?? {};
+  const { timeoutMs = 30_000, secret, ...execOptions } = options ?? {};
 
   return new Promise((resolve, reject) => {
     const child = execFile(
@@ -39,7 +61,7 @@ export async function exec(
             errno.code === 'EACCES' ||
             errno.code === 'EPERM'
           ) {
-            reject(new Error(error.message));
+            reject(new Error(maskSecrets(error.message, secret)));
             return;
           }
         }
@@ -56,14 +78,18 @@ export async function exec(
 export async function execStrict(
   command: string,
   args: string[],
-  options?: ExecFileOptions & { timeoutMs?: number },
+  options?: ExecOptions,
 ): Promise<string> {
   const result = await exec(command, args, options);
   if (result.exitCode !== 0) {
+    // The argv and stderr can carry typed text (`idb ui text <text>`).
     throw new Error(
-      `Command failed: ${command} ${args.join(' ')}\n` +
-        `Exit code: ${result.exitCode}\n` +
-        `stderr: ${result.stderr}`,
+      maskSecrets(
+        `Command failed: ${command} ${args.join(' ')}\n` +
+          `Exit code: ${result.exitCode}\n` +
+          `stderr: ${result.stderr}`,
+        options?.secret,
+      ),
     );
   }
   return result.stdout;
