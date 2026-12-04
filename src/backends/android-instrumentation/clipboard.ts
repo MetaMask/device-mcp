@@ -21,12 +21,6 @@ export const CLIPBOARD_TEXT_ARG = 'textB64';
  */
 const SUCCESS_INSTRUMENTATION_CODE = '-1';
 
-/**
- * Base64-encode clipboard text for the instrumentation argument.
- *
- * @param text - The text to encode.
- * @returns The encoded form sent as {@link CLIPBOARD_TEXT_ARG}.
- */
 export function encodeClipboardText(text: string): string {
   return Buffer.from(text, 'utf8').toString('base64');
 }

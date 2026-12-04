@@ -259,15 +259,10 @@ export class IdbBackend implements DeviceBackend {
     secret?: ExecSecret,
   ): Promise<string> {
     if (command !== this.#idbPath) {
-      return secret === undefined
-        ? execStrict(command, args)
-        : execStrict(command, args, { secret });
+      return execStrict(command, args, { secret });
     }
     return this.#idb(args, async () =>
-      execStrict(command, args, {
-        env: this.#connection.env,
-        ...(secret === undefined ? {} : { secret }),
-      }),
+      execStrict(command, args, { env: this.#connection.env, secret }),
     );
   }
 

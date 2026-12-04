@@ -665,15 +665,11 @@ describe('AdbBackend.tapElement', () => {
     expect(
       mockExecStrict.mock.calls.map(([, args]) => args?.[3]),
     ).toStrictEqual(['wm', 'input']);
-    expect(mockExecStrict).toHaveBeenCalledWith('adb', [
-      '-s',
-      'emulator-5554',
-      'shell',
-      'input',
-      'tap',
-      '300',
-      '230',
-    ]);
+    expect(mockExecStrict).toHaveBeenCalledWith(
+      'adb',
+      ['-s', 'emulator-5554', 'shell', 'input', 'tap', '300', '230'],
+      { secret: undefined },
+    );
   });
 
   it('reads the screen size once per backend', async () => {
@@ -826,6 +822,7 @@ describe('AdbBackend.tapElement', () => {
         [
           'adb',
           ['-s', 'emulator-5554', 'shell', 'dumpsys', 'window', 'InputMethod'],
+          { secret: undefined },
         ],
       ]);
       expect(tapCalls()).toHaveLength(0);
@@ -1081,12 +1078,16 @@ describe('AdbBackend.dismissKeyboard', () => {
 
     await backend.dismissKeyboard();
 
-    expect(mockExecStrict).toHaveBeenCalledWith('adb', [
-      '-s',
-      'emulator-5554',
-      'shell',
-      'dumpsys input_method | grep -m1 mInputShown || true',
-    ]);
+    expect(mockExecStrict).toHaveBeenCalledWith(
+      'adb',
+      [
+        '-s',
+        'emulator-5554',
+        'shell',
+        'dumpsys input_method | grep -m1 mInputShown || true',
+      ],
+      { secret: undefined },
+    );
   });
 
   it('sends ESCAPE and checks that the keyboard hid', async () => {

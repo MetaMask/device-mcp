@@ -277,10 +277,7 @@ export class AdbBackend implements DeviceBackend {
   }
 
   async #adb(args: string[], secret?: ExecSecret): Promise<string> {
-    const argv = ['-s', this.#serial, ...args];
-    return secret === undefined
-      ? execStrict('adb', argv)
-      : execStrict('adb', argv, { secret });
+    return execStrict('adb', ['-s', this.#serial, ...args], { secret });
   }
 
   async ensureConnected(): Promise<void> {

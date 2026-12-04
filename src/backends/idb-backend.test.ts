@@ -459,12 +459,11 @@ describe('IdbBackend simctl fallback', () => {
       await backend.openApp('io.metamask');
 
       expect(mockExecStrict).toHaveBeenCalledTimes(2);
-      expect(mockExecStrict).toHaveBeenLastCalledWith('xcrun', [
-        'simctl',
-        'launch',
-        udid,
-        'io.metamask',
-      ]);
+      expect(mockExecStrict).toHaveBeenLastCalledWith(
+        'xcrun',
+        ['simctl', 'launch', udid, 'io.metamask'],
+        { secret: undefined },
+      );
     });
   });
 
@@ -488,12 +487,11 @@ describe('IdbBackend simctl fallback', () => {
 
       await backend.closeApp('io.metamask');
 
-      expect(mockExecStrict).toHaveBeenLastCalledWith('xcrun', [
-        'simctl',
-        'terminate',
-        udid,
-        'io.metamask',
-      ]);
+      expect(mockExecStrict).toHaveBeenLastCalledWith(
+        'xcrun',
+        ['simctl', 'terminate', udid, 'io.metamask'],
+        { secret: undefined },
+      );
     });
   });
 

@@ -6,18 +6,13 @@ export type ExecResult = {
   exitCode: number;
 };
 
-/** Mask substituted for secret text in failure messages. */
 export const REDACTED = '•••';
 
 export type ExecSecret = string | readonly string[];
 
 export type ExecOptions = ExecFileOptions & {
   timeoutMs?: number;
-  /**
-   * Text that must not appear in a failure message, in every form it takes on
-   * argv. The raw text alone does not cover the escaped argv element (for
-   * example `adb shell input text`), so callers pass both.
-   */
+  /** Text to mask in failure messages, in each form it takes on argv. */
   secret?: ExecSecret;
 };
 
@@ -82,7 +77,6 @@ export async function execStrict(
 ): Promise<string> {
   const result = await exec(command, args, options);
   if (result.exitCode !== 0) {
-    // The argv and stderr can carry typed text (`idb ui text <text>`).
     throw new Error(
       maskSecrets(
         `Command failed: ${command} ${args.join(' ')}\n` +
