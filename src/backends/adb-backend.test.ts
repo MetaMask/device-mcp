@@ -964,13 +964,13 @@ describe('AdbBackend.typeText', () => {
         (callback as ExecFileCallback)(
           failing ? Object.assign(new Error('exit 1'), { code: 'ERR' }) : null,
           '',
-          failing ? 'Error: cannot type hunter2%sx' : '',
+          failing ? `Error: cannot type ${String(args?.at(-1))}` : '',
         );
       });
       return child;
     });
 
-    const failure = await backend.typeText('hunter2 x').then(
+    const failure = await backend.typeText("hunter2's%sx y").then(
       () => null,
       (caught: unknown) => caught,
     );
