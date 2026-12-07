@@ -1869,19 +1869,15 @@ describe('IdbBackend.dismissAlert', () => {
     element('Button', 'Continue', [16, 800, 370, 48]),
     element('Button', 'Allow', [16, 700, 370, 48]),
   ];
-  const alert = (buttons: Record<string, unknown>[]): Record<string, unknown> =>
+  const alert = (
+    buttons: Record<string, unknown>[],
+    title = 'Open in \u201cMetaMask\u201d?',
+  ): Record<string, unknown> =>
     element(
       'Alert',
       '',
       [36, 360, 330, 150],
-      [
-        element(
-          'StaticText',
-          'Open in \u201cMetaMask\u201d?',
-          [52, 380, 298, 22],
-        ),
-        ...buttons,
-      ],
+      [element('StaticText', title, [52, 380, 298, 22]), ...buttons],
     );
 
   const showScreen = (
@@ -1948,6 +1944,37 @@ describe('IdbBackend.dismissAlert', () => {
       expect(tapCalls()).toStrictEqual([point]);
     },
   );
+
+  it('taps the button, not a title with the same label', async () => {
+    showScreen([...appScreen, alert([cancel, ok], 'OK')], hitButtons);
+
+    await backend.dismissAlert(true);
+
+    expect(tapCalls()).toStrictEqual([['284', '488']]);
+  });
+
+  it('taps the deny button of a system permission prompt', async () => {
+    const dontAllow = element('Button', 'Don\u2019t Allow', [57, 540, 288, 48]);
+    // The shape idb reports for SpringBoard's location prompt on iOS 27.
+    const prompt = element(
+      'Group',
+      'Allow \u201cMaps\u201d to use your location?',
+      [41, 268, 320, 366],
+      [
+        element(
+          '_UIAlertControllerInterfaceActionGroupView',
+          '',
+          [41, 268, 320, 366],
+          [element('Button', 'Allow Once', [57, 428, 288, 48]), dontAllow],
+        ),
+      ],
+    );
+    showScreen([...appScreen, prompt], () => dontAllow);
+
+    await backend.dismissAlert(false);
+
+    expect(tapCalls()).toStrictEqual([['201', '564']]);
+  });
 
   it('refuses when only a button outside the alert matches', async () => {
     showScreen(

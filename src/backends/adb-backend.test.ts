@@ -2217,14 +2217,14 @@ describe('AdbBackend.dismissAlert', () => {
       button('Allow', '[0,1900][1080,2000]'),
     ].join(''),
   );
-  const dialog = (buttons: string): string =>
+  const dialog = (buttons: string, title = 'Device name'): string =>
     window(
       1,
       1,
       node(
         'resource-id="android:id/content" class="android.widget.FrameLayout" drawing-order="1" bounds="[28,503][1052,1076]"',
         node(
-          'text="Device name" resource-id="com.android.settings:id/alertTitle" class="android.widget.TextView" drawing-order="1" bounds="[133,592][947,677]"',
+          `text="${title}" resource-id="com.android.settings:id/alertTitle" class="android.widget.TextView" drawing-order="1" bounds="[133,592][947,677]"`,
         ) + buttons,
       ),
     );
@@ -2282,6 +2282,16 @@ describe('AdbBackend.dismissAlert', () => {
       ]);
     },
   );
+
+  it('taps the button, not a title with the same label', async () => {
+    showScreen(appWindow, dialog(okCancel, 'OK'));
+
+    await backend.dismissAlert(true);
+
+    expect(tapCalls()).toStrictEqual([
+      ['adb', ['-s', 'emulator-5556', 'shell', 'input', 'tap', '880', '939']],
+    ]);
+  });
 
   it('refuses when only a button outside the alert matches', async () => {
     showScreen(
