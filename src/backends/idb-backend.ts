@@ -1010,7 +1010,7 @@ export class IdbBackend implements DeviceBackend {
   async dismissAlert(accept: boolean): Promise<void> {
     await this.ensureConnected();
     const snap = await this.snapshot();
-    const alert = findElement(snap.hierarchy, { type: 'Alert', exact: true });
+    const alert = findAlert(snap.hierarchy);
     if (!alert) {
       throw new Error(NO_ALERT_MESSAGE);
     }
@@ -1298,12 +1298,28 @@ function isMutatingIdbCommand(args: string[]): boolean {
   return !READ_ONLY_COMMANDS.has(command);
 }
 
+function isAlertContainer(element: UIElement): boolean {
+  return (
+    element.type === 'Alert' ||
+    element.type === 'Sheet' ||
+    element.type.includes('Alert')
+  );
+}
+
+function findAlert(elements: UIElement[]): UIElement | undefined {
+  for (const el of elements) {
+    const found = isAlertContainer(el) ? el : findAlert(el.children ?? []);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
 function collectAlertTexts(elements: UIElement[]): string[] {
   const texts: string[] = [];
   for (const el of elements) {
-    const isAlertContainer =
-      el.type === 'Alert' || el.type === 'Sheet' || el.type.includes('Alert');
-    if (isAlertContainer) {
+    if (isAlertContainer(el)) {
       collectTextsFromChildren(el.children ?? [], texts);
       return texts;
     }
