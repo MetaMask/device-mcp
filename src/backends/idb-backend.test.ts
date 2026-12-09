@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -63,6 +63,13 @@ vi.mock('../utils/platform.js', () => ({
 
 const mockExec = vi.mocked(execModule.exec);
 const mockExecStrict = vi.mocked(execModule.execStrict);
+const mockExecFile = vi.mocked(execFile);
+
+type ExecFileCallback = (
+  error: (Error & { code?: string }) | null,
+  stdout: string,
+  stderr: string,
+) => void;
 const mockReadFile = vi.mocked(readFile);
 const mockSupportsApi = vi.mocked(platformModule.idbSupportsApiSelection);
 const mockChooseAxApi = vi.mocked(platformModule.chooseAxApi);
@@ -452,12 +459,11 @@ describe('IdbBackend simctl fallback', () => {
       await backend.openApp('io.metamask');
 
       expect(mockExecStrict).toHaveBeenCalledTimes(2);
-      expect(mockExecStrict).toHaveBeenLastCalledWith('xcrun', [
-        'simctl',
-        'launch',
-        udid,
-        'io.metamask',
-      ]);
+      expect(mockExecStrict).toHaveBeenLastCalledWith(
+        'xcrun',
+        ['simctl', 'launch', udid, 'io.metamask'],
+        { secret: undefined },
+      );
     });
   });
 
@@ -481,12 +487,11 @@ describe('IdbBackend simctl fallback', () => {
 
       await backend.closeApp('io.metamask');
 
-      expect(mockExecStrict).toHaveBeenLastCalledWith('xcrun', [
-        'simctl',
-        'terminate',
-        udid,
-        'io.metamask',
-      ]);
+      expect(mockExecStrict).toHaveBeenLastCalledWith(
+        'xcrun',
+        ['simctl', 'terminate', udid, 'io.metamask'],
+        { secret: undefined },
+      );
     });
   });
 
@@ -3095,11 +3100,46 @@ describe('IdbBackend keys and buttons', () => {
       ['ui', 'key', '42', '--udid', udid],
       ['ui', 'text', 'hello world', '--udid', udid],
     ]);
+    expect(mockExecStrict).toHaveBeenCalledWith(
+      idb,
+      ['ui', 'text', 'hello world', '--udid', udid],
+      { env: connectionOptions.env, secret: 'hello world' },
+    );
     expect(mockExec).not.toHaveBeenCalledWith(
       idb,
       expect.anything(),
       expect.anything(),
     );
+  });
+
+  it('masks the typed text when ui text fails', async () => {
+    // Real execStrict: the failure under test is the one built from argv and
+    // stderr, not a mock's error.
+    const { execStrict: runExecStrict } =
+      await vi.importActual<typeof execModule>('../utils/exec.js');
+    mockExecStrict.mockImplementation(runExecStrict);
+    mockExecFile.mockImplementation((_command, args, _options, callback) => {
+      const failing = args?.[1] === 'text';
+      const child = {
+        exitCode: failing ? 1 : 0,
+      } as unknown as ReturnType<typeof execFile>;
+      process.nextTick(() => {
+        (callback as ExecFileCallback)(
+          failing ? Object.assign(new Error('exit 1'), { code: 'ERR' }) : null,
+          '',
+          failing ? 'idb: could not type "hunter2 x"' : '',
+        );
+      });
+      return child;
+    });
+
+    const failure = await backend.typeText('hunter2 x').then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+
+    expect(String(failure)).not.toContain('hunter2');
+    expect(String(failure)).toContain('•••');
   });
 
   it('only clears the field for an empty string', async () => {
