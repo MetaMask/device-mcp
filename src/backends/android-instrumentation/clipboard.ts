@@ -21,6 +21,10 @@ export const CLIPBOARD_TEXT_ARG = 'textB64';
  */
 const SUCCESS_INSTRUMENTATION_CODE = '-1';
 
+export function encodeClipboardText(text: string): string {
+  return Buffer.from(text, 'utf8').toString('base64');
+}
+
 /**
  * Build the `adb shell` arguments that write `text` to the device clipboard.
  *
@@ -32,7 +36,7 @@ export function buildClipboardInstrumentArgs(
   runner: string,
   text: string,
 ): string[] {
-  const encoded = Buffer.from(text, 'utf8').toString('base64');
+  const encoded = encodeClipboardText(text);
   return [
     'shell',
     'am',

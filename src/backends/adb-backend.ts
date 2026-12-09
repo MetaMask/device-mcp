@@ -16,6 +16,7 @@ import { loadHelperArtifact } from './android-instrumentation/artifact.js';
 import {
   assertClipboardWriteSucceeded,
   buildClipboardInstrumentArgs,
+  encodeClipboardText,
 } from './android-instrumentation/clipboard.js';
 import {
   isHelperIncompleteCaptureError,
@@ -69,6 +70,7 @@ import {
   visibleCenter,
 } from '../utils/element.js';
 import { exec, execStrict, isCommandAvailable } from '../utils/exec.js';
+import type { ExecSecret } from '../utils/exec.js';
 import {
   hardenArtifactFile,
   resolveArtifactPath,
@@ -284,8 +286,8 @@ export class AdbBackend implements DeviceBackend {
     this.#snapshotModeOption = options.snapshotMode;
   }
 
-  async #adb(args: string[]): Promise<string> {
-    return execStrict('adb', ['-s', this.#serial, ...args]);
+  async #adb(args: string[], secret?: ExecSecret): Promise<string> {
+    return execStrict('adb', ['-s', this.#serial, ...args], { secret });
   }
 
   async ensureConnected(): Promise<void> {
@@ -414,7 +416,10 @@ export class AdbBackend implements DeviceBackend {
       const quoted = quoteForDeviceShell(
         `${index > 0 ? 's' : ''}${piece}${index < pieces.length - 1 ? '%' : ''}`,
       );
-      await this.#adb(['shell', 'input', 'text', quoted]);
+      await this.#adb(
+        ['shell', 'input', 'text', quoted],
+        [text, piece, quoted],
+      );
     }
   }
 
@@ -1267,7 +1272,10 @@ export class AdbBackend implements DeviceBackend {
         const { stdout, stderr } = await exec(
           'adb',
           ['-s', this.#serial, ...buildClipboardInstrumentArgs(runner, text)],
-          { timeoutMs: CLIPBOARD_TIMEOUT_MS },
+          {
+            timeoutMs: CLIPBOARD_TIMEOUT_MS,
+            secret: [text, encodeClipboardText(text)],
+          },
         );
 
         // `am` reports a missing runner as an exception on stderr.
