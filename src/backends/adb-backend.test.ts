@@ -2330,7 +2330,11 @@ describe('AdbBackend.dismissAlert', () => {
       await backend.dismissAlert(accept);
 
       expect(tapCalls()).toStrictEqual([
-        ['adb', ['-s', 'emulator-5556', 'shell', 'input', 'tap', ...point]],
+        [
+          'adb',
+          ['-s', 'emulator-5556', 'shell', 'input', 'tap', ...point],
+          { secret: undefined },
+        ],
       ]);
     },
   );
@@ -2341,7 +2345,11 @@ describe('AdbBackend.dismissAlert', () => {
     await backend.dismissAlert(true);
 
     expect(tapCalls()).toStrictEqual([
-      ['adb', ['-s', 'emulator-5556', 'shell', 'input', 'tap', '880', '939']],
+      [
+        'adb',
+        ['-s', 'emulator-5556', 'shell', 'input', 'tap', '880', '939'],
+        { secret: undefined },
+      ],
     ]);
   });
 
