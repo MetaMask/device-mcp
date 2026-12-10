@@ -55,7 +55,7 @@ import type {
   WindowSize,
 } from './types.js';
 import { runWebViewCdp } from './webview-cdp.js';
-import { ACCEPT_LABELS, DENY_LABELS } from '../utils/alert-labels.js';
+import { findAlertButton, NO_ALERT_MESSAGE } from '../utils/alert-labels.js';
 import {
   assertAndroidHittable,
   hasInputMethodAbove,
@@ -968,20 +968,15 @@ export class AdbBackend implements DeviceBackend {
   }
 
   async dismissAlert(accept: boolean): Promise<void> {
-    const snap = await this.snapshot();
-    const candidates = accept ? ACCEPT_LABELS : DENY_LABELS;
-
-    for (const label of candidates) {
-      const element = findElement(snap.hierarchy, { text: label });
-      if (element) {
-        const cx = Math.round(element.frame.x + element.frame.width / 2);
-        const cy = Math.round(element.frame.y + element.frame.height / 2);
-        await this.tapCoordinates(cx, cy);
-        return;
-      }
+    const alert = findAndroidAlert((await this.snapshot()).hierarchy);
+    if (!alert) {
+      throw new Error(NO_ALERT_MESSAGE);
     }
-
-    throw new Error(`No alert button found. Tried: ${candidates.join(', ')}`);
+    const button = findAlertButton(alert, accept);
+    await this.tapElement(
+      { text: button.value ?? button.label },
+      { element: button },
+    );
   }
 
   async getLogs(durationSeconds = 30, filter?: string): Promise<LogsResult> {
@@ -1336,6 +1331,23 @@ export class AdbBackend implements DeviceBackend {
     hardenArtifactFile(localPath);
     return localPath;
   }
+}
+
+const ALERT_MARKER_ID =
+  /^(?:[\w.]+:id\/alertTitle|android:id\/button[123]|com\.(?:google\.)?android\.permissioncontroller:id\/.+)$/u;
+
+/**
+ * The window root that holds an `AlertDialog` (its title or button ids, also
+ * AppCompat's `<app>:id/alertTitle`) or a runtime permission dialog.
+ *
+ * @param roots - The snapshot's window roots.
+ * @returns The alert's window root, or undefined when no alert is shown.
+ */
+function findAndroidAlert(roots: UIElement[]): UIElement | undefined {
+  const hasMarker = (element: UIElement): boolean =>
+    ALERT_MARKER_ID.test(element.identifier ?? '') ||
+    (element.children ?? []).some(hasMarker);
+  return roots.find(hasMarker);
 }
 
 function collectAndroidAlertTexts(elements: UIElement[]): string[] {

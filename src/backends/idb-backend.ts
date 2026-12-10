@@ -22,7 +22,7 @@ import type {
   UIElement,
   WindowSize,
 } from './types.js';
-import { ACCEPT_LABELS, DENY_LABELS } from '../utils/alert-labels.js';
+import { findAlertButton, NO_ALERT_MESSAGE } from '../utils/alert-labels.js';
 import {
   findElement,
   findAncestors,
@@ -1013,19 +1013,15 @@ export class IdbBackend implements DeviceBackend {
   async dismissAlert(accept: boolean): Promise<void> {
     await this.ensureConnected();
     const snap = await this.snapshot();
-    const candidates = accept ? ACCEPT_LABELS : DENY_LABELS;
-
-    for (const label of candidates) {
-      const element = findElement(snap.hierarchy, { label });
-      if (element) {
-        const cx = Math.round(element.frame.x + element.frame.width / 2);
-        const cy = Math.round(element.frame.y + element.frame.height / 2);
-        await this.tapCoordinates(cx, cy);
-        return;
-      }
+    const alert = findAlert(snap.hierarchy);
+    if (!alert) {
+      throw new Error(NO_ALERT_MESSAGE);
     }
-
-    throw new Error(`No alert button found. Tried: ${candidates.join(', ')}`);
+    const button = findAlertButton(alert, accept);
+    await this.tapElement(
+      { label: button.label ?? button.value },
+      { element: button },
+    );
   }
 
   async getLogs(durationSeconds = 30, filter?: string): Promise<LogsResult> {
@@ -1305,12 +1301,28 @@ function isMutatingIdbCommand(args: string[]): boolean {
   return !READ_ONLY_COMMANDS.has(command);
 }
 
+function isAlertContainer(element: UIElement): boolean {
+  return (
+    element.type === 'Alert' ||
+    element.type === 'Sheet' ||
+    element.type.includes('Alert')
+  );
+}
+
+function findAlert(elements: UIElement[]): UIElement | undefined {
+  for (const el of elements) {
+    const found = isAlertContainer(el) ? el : findAlert(el.children ?? []);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
 function collectAlertTexts(elements: UIElement[]): string[] {
   const texts: string[] = [];
   for (const el of elements) {
-    const isAlertContainer =
-      el.type === 'Alert' || el.type === 'Sheet' || el.type.includes('Alert');
-    if (isAlertContainer) {
+    if (isAlertContainer(el)) {
       collectTextsFromChildren(el.children ?? [], texts);
       return texts;
     }
