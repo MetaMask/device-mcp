@@ -3,8 +3,6 @@ name: Publish Release
 on:
   workflow_call:
     secrets:
-      NPM_TOKEN:
-        required: false
       SLACK_WEBHOOK_URL:
         required: true
       ANDROID_HELPER_KEYSTORE_B64:
@@ -14,100 +12,39 @@ on:
       ANDROID_HELPER_KEY_ALIAS:
         required: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   publish-release:
+    name: Publish to GitHub
     permissions:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout and setup environment
-        uses: MetaMask/action-checkout-and-setup@v2
+      - uses: actions/checkout@v6
         with:
-          is-high-risk-environment: true
+          persist-credentials: false
           ref: ${{ github.sha }}
       - uses: MetaMask/action-publish-release@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - run: yarn build
-      # The org actions allowlist forbids android-actions/setup-android and
-      # untagged actions/setup-java, and the ubuntu-latest runner already ships
-      # Temurin JDK 17 plus Android platforms;android-36 and build-tools;36.0.0.
-      # So we use the preinstalled toolchain directly instead of setup actions.
-      - name: Ensure Android platform + build-tools (preinstalled on runner)
-        run: |
-          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" 'platforms;android-36' 'build-tools;36.0.0' > /dev/null
-      - name: Decode the helper signing keystore
-        env:
-          ANDROID_HELPER_KEYSTORE_B64: ${{ secrets.ANDROID_HELPER_KEYSTORE_B64 }}
-        run: |
-          if [ -z "$ANDROID_HELPER_KEYSTORE_B64" ]; then
-            echo 'ANDROID_HELPER_KEYSTORE_B64 secret is not set; cannot build a trusted helper APK.' >&2
-            exit 1
-          fi
-          printf '%s' "$ANDROID_HELPER_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/helper.keystore"
-      - name: Build the Android snapshot helper APK
-        env:
-          JAVA_HOME: ${{ env.JAVA_HOME_17_X64 }}
-          DEVICE_MCP_HELPER_KEYSTORE: ${{ runner.temp }}/helper.keystore
-          DEVICE_MCP_HELPER_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_HELPER_KEYSTORE_PASSWORD }}
-          DEVICE_MCP_HELPER_KEY_ALIAS: ${{ secrets.ANDROID_HELPER_KEY_ALIAS }}
-        run: ./scripts/build-android-helper.sh "$(node -p "require('./package.json').version")" dist/android
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v5
-        with:
-          name: publish-release-artifacts-${{ github.sha }}
-          retention-days: 4
-          include-hidden-files: true
-          path: |
-            ./dist
-            ./node_modules/.yarn-state.yml
-
-  publish-npm-dry-run:
-    needs: publish-release
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout and setup environment
-        uses: MetaMask/action-checkout-and-setup@v2
-        with:
-          is-high-risk-environment: true
-          ref: ${{ github.sha }}
-      - name: Restore build artifacts
-        uses: actions/download-artifact@v6
-        with:
-          name: publish-release-artifacts-${{ github.sha }}
-      - name: Dry Run Publish
-        uses: MetaMask/action-npm-publish@v7
-        with:
-          slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-          subteam: S042S7RE4AE
-        env:
-          SKIP_PREPACK: true
 
   publish-npm:
-    needs: publish-npm-dry-run
+    name: Publish to npm
+    needs: publish-release
     permissions:
       contents: read
       id-token: write
-    runs-on: ubuntu-latest
-    environment: npm-publish
-    steps:
-      - name: Checkout and setup environment
-        uses: MetaMask/action-checkout-and-setup@v2
-        with:
-          is-high-risk-environment: true
-          ref: ${{ github.sha }}
-      - name: Restore build artifacts
-        uses: actions/download-artifact@v6
-        with:
-          name: publish-release-artifacts-${{ github.sha }}
-      - name: Publish
-        uses: MetaMask/action-npm-publish@v7
-        with:
-          npm-token: ${{ secrets.NPM_TOKEN }}
-        env:
-          SKIP_PREPACK: true
+      pull-requests: read
+    uses: MetaMask/action-npm-publish/.github/workflows/publish.yml@v8
+    with:
+      build-command: ./scripts/build-release.sh
+      build-patterns: dist
+    secrets:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      BUILD_ENV: >-
+        {
+          "ANDROID_HELPER_KEYSTORE_B64": ${{ toJSON(secrets.ANDROID_HELPER_KEYSTORE_B64) }},
+          "ANDROID_HELPER_KEYSTORE_PASSWORD": ${{ toJSON(secrets.ANDROID_HELPER_KEYSTORE_PASSWORD) }},
+          "ANDROID_HELPER_KEY_ALIAS": ${{ toJSON(secrets.ANDROID_HELPER_KEY_ALIAS) }}
+        }
