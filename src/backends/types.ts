@@ -43,19 +43,22 @@ export type SnapshotResult = {
    * present, follow in parentheses as comma-separated `key=value` pairs.
    *
    * - `ax-tree-truncated(backend=<name>,depth=<n>,nodes=<n>)` (iOS): the
-   *   accessibility read stopped at the idb companion's size bound, so
-   *   elements on screen can be missing from `hierarchy`. `backend` is the
-   *   backend that served the read (as idb names it; left out when idb names
-   *   none), `depth` the deepest level and `nodes` the number of elements of
-   *   the tree that came back. Only reported when the idb client supports
-   *   `describe-all --format complete`.
-   * - `ax-tree-fallback(from=<api>,to=<api>,reason=<not-responding|error>)`
-   *   (iOS): the preferred `--api` backend failed and another one served the
-   *   read, so `hierarchy` is that backend's view, not the preferred full
-   *   hierarchy. `from` is the preferred backend (`axbridge` on iOS 18+,
-   *   `ax` before), `to` the one that served the read, and `reason` is
-   *   `not-responding` when the preferred error says the app did not respond
-   *   to an accessibility request, otherwise `error`.
+   *   accessibility read stopped at its size bound, so elements on screen can
+   *   be missing from `hierarchy`. `backend` is the reader that served the
+   *   read (`guest` for the companion's guest reader, otherwise as idb names
+   *   it; left out when idb names none), `depth` the deepest level and
+   *   `nodes` the number of elements of the tree that came back. From
+   *   `describe-all`, only reported when the idb client supports
+   *   `--format complete`.
+   * - `ax-tree-fallback(from=<reader>,to=<api>,reason=<not-responding|error>)`
+   *   (iOS): the preferred reader failed and another one served the read, so
+   *   `hierarchy` is that reader's view, not the preferred full hierarchy.
+   *   `from` is the preferred reader (`guest` on a simulator whose companion
+   *   bundles it; otherwise the `--api` backend, `axbridge` on iOS 18+, `ax`
+   *   before), `to` the `--api` that served the read (`describe-all` when the
+   *   idb client cannot select one), and `reason` is `not-responding` when
+   *   the preferred error says the app did not respond to an accessibility
+   *   request, otherwise `error`.
    */
   warnings?: string[];
 };

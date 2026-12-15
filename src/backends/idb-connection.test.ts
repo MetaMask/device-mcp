@@ -107,6 +107,14 @@ describe('IdbConnection', () => {
     await connection.dispose();
   });
 
+  it('reports the companion executable it started', async () => {
+    const connection = new IdbConnection('sim-a');
+    expect(() => connection.executable).toThrow('not connected');
+    await connection.connect('/opt/homebrew/bin/idb');
+    expect(connection.executable).toBe('/opt/homebrew/bin/idb_companion');
+    await connection.dispose();
+  });
+
   it('records the owner and companion pids in the private directory', async () => {
     const connection = new IdbConnection('sim-a');
     await connection.connect('idb');

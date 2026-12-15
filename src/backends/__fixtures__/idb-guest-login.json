@@ -1,0 +1,452 @@
+{
+  "ok": true,
+  "truncated": false,
+  "tree": {
+    "XC_kAXXCAttributeAutomationType": 1,
+    "XC_kAXXCAttributeElementType": "UIApplication",
+    "XC_kAXXCAttributeLabel": "MetaMask",
+    "XC_kAXXCAttributeFrame": {
+      "Y": 0,
+      "X": 0,
+      "Height": 874,
+      "Width": 402
+    },
+    "XC_kAXXCAttributeChildren": [
+      {
+        "XC_kAXXCAttributeAutomationType": 2,
+        "XC_kAXXCAttributeElementType": "UIWindow",
+        "XC_kAXXCAttributeFrame": {
+          "X": 0,
+          "Y": 0,
+          "Width": 402,
+          "Height": 874
+        },
+        "XC_kAXXCAttributeChildren": [
+          {
+            "XC_kAXXCAttributeAutomationType": 0,
+            "XC_kAXXCAttributeElementType": "_TtC13EXDevLauncherP33_867A144D7C8F5D750D0BFA9E58EDAFE322DevLauncherWrapperView",
+            "XC_kAXXCAttributeFrame": {
+              "Y": 0,
+              "Height": 874,
+              "Width": 402,
+              "X": 0
+            },
+            "XC_kAXXCAttributeChildren": [
+              {
+                "XC_kAXXCAttributeAutomationType": 0,
+                "XC_kAXXCAttributeElementType": "RCTRootComponentView",
+                "XC_kAXXCAttributeFrame": {
+                  "X": 0,
+                  "Y": 0,
+                  "Width": 402,
+                  "Height": 874
+                },
+                "XC_kAXXCAttributeChildren": [
+                  {
+                    "XC_kAXXCAttributeAutomationType": 0,
+                    "XC_kAXXCAttributeElementType": "KeyboardControllerView",
+                    "XC_kAXXCAttributeFrame": {
+                      "Height": 874,
+                      "Width": 402,
+                      "Y": 0,
+                      "X": 0
+                    },
+                    "XC_kAXXCAttributeChildren": [
+                      {
+                        "XC_kAXXCAttributeAutomationType": 0,
+                        "XC_kAXXCAttributeElementType": "RCTViewComponentView",
+                        "XC_kAXXCAttributeFrame": {
+                          "Y": 0,
+                          "Height": 874,
+                          "X": 0,
+                          "Width": 402
+                        }
+                      },
+                      {
+                        "XC_kAXXCAttributeAutomationType": 0,
+                        "XC_kAXXCAttributeElementType": "UILayoutContainerView",
+                        "XC_kAXXCAttributeFrame": {
+                          "Y": 0,
+                          "X": 0,
+                          "Height": 874,
+                          "Width": 402
+                        },
+                        "XC_kAXXCAttributeChildren": [
+                          {
+                            "XC_kAXXCAttributeAutomationType": 0,
+                            "XC_kAXXCAttributeElementType": "UILayoutContainerView",
+                            "XC_kAXXCAttributeFrame": {
+                              "Height": 874,
+                              "X": 0,
+                              "Y": 0,
+                              "Width": 402
+                            },
+                            "XC_kAXXCAttributeChildren": [
+                              {
+                                "XC_kAXXCAttributeAutomationType": 0,
+                                "XC_kAXXCAttributeElementType": "RNSSafeAreaViewComponentView",
+                                "XC_kAXXCAttributeFrame": {
+                                  "X": 0,
+                                  "Y": 0,
+                                  "Height": 874,
+                                  "Width": 402
+                                },
+                                "XC_kAXXCAttributeChildren": [
+                                  {
+                                    "XC_kAXXCAttributeAutomationType": 0,
+                                    "XC_kAXXCAttributeElementType": "RCTViewComponentView",
+                                    "XC_kAXXCAttributeIdentifier": "",
+                                    "XC_kAXXCAttributeFrame": {
+                                      "X": 0,
+                                      "Height": 874,
+                                      "Y": 0,
+                                      "Width": 402
+                                    }
+                                  },
+                                  {
+                                    "XC_kAXXCAttributeAutomationType": 0,
+                                    "XC_kAXXCAttributeElementType": "RNCSafeAreaViewComponentView",
+                                    "XC_kAXXCAttributeIdentifier": "",
+                                    "XC_kAXXCAttributeFrame": {
+                                      "Height": 874,
+                                      "X": 0,
+                                      "Width": 402,
+                                      "Y": 0
+                                    },
+                                    "XC_kAXXCAttributeChildren": [
+                                      {
+                                        "XC_kAXXCAttributeAutomationType": 46,
+                                        "XC_kAXXCAttributeElementType": "RCTEnhancedScrollView",
+                                        "XC_kAXXCAttributeFrame": {
+                                          "Height": 812,
+                                          "X": 0,
+                                          "Width": 402,
+                                          "Y": 62
+                                        },
+                                        "XC_kAXXCAttributeChildren": [
+                                          {
+                                            "XC_kAXXCAttributeAutomationType": 0,
+                                            "XC_kAXXCAttributeElementType": "RCTViewComponentView",
+                                            "XC_kAXXCAttributeFrame": {
+                                              "Height": 812,
+                                              "X": 0,
+                                              "Width": 402,
+                                              "Y": 62
+                                            },
+                                            "XC_kAXXCAttributeChildren": [
+                                              {
+                                                "XC_kAXXCAttributeAutomationType": 0,
+                                                "XC_kAXXCAttributeElementType": "RCTViewComponentView",
+                                                "XC_kAXXCAttributeIdentifier": "login",
+                                                "XC_kAXXCAttributeFrame": {
+                                                  "Height": 780,
+                                                  "Y": 78,
+                                                  "X": 0,
+                                                  "Width": 402
+                                                }
+                                              },
+                                              {
+                                                "XC_kAXXCAttributeAutomationType": 0,
+                                                "XC_kAXXCAttributeElementType": "RCTViewComponentView",
+                                                "XC_kAXXCAttributeIdentifier": "login-download-logs-button",
+                                                "XC_kAXXCAttributeFrame": {
+                                                  "Height": 104,
+                                                  "Y": 228,
+                                                  "X": 105,
+                                                  "Width": 192
+                                                },
+                                                "XC_kAXXCAttributeChildren": [
+                                                  {
+                                                    "XC_kAXXCAttributeAutomationType": 0,
+                                                    "XC_kAXXCAttributeElementType": "RNSVGSvgView",
+                                                    "XC_kAXXCAttributeIdentifier": "metamask-wordmark",
+                                                    "XC_kAXXCAttributeFrame": {
+                                                      "Height": 104,
+                                                      "X": 105,
+                                                      "Width": 192,
+                                                      "Y": 228
+                                                    },
+                                                    "XC_kAXXCAttributeChildren": [
+                                                      {
+                                                        "XC_kAXXCAttributeAutomationType": 0,
+                                                        "XC_kAXXCAttributeElementType": "RNSVGPath",
+                                                        "XC_kAXXCAttributeFrame": {
+                                                          "Height": 103.93158729903791,
+                                                          "X": 105.17289473735188,
+                                                          "Width": 191.6528558023274,
+                                                          "Y": 228.03421052682558
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "XC_kAXXCAttributeAutomationType": 0,
+                                                "XC_kAXXCAttributeElementType": "RCTViewComponentView",
+                                                "XC_kAXXCAttributeIdentifier": "login-password-field",
+                                                "XC_kAXXCAttributeFrame": {
+                                                  "Height": 48,
+                                                  "X": 16,
+                                                  "Width": 370,
+                                                  "Y": 468
+                                                }
+                                              },
+                                              {
+                                                "XC_kAXXCAttributeAutomationType": 50,
+                                                "XC_kAXXCAttributeElementType": "RCTUITextField",
+                                                "XC_kAXXCAttributeIdentifier": "login-password-input",
+                                                "XC_kAXXCAttributeLabel": "login-password-input",
+                                                "XC_kAXXCAttributeValue": "Enter password",
+                                                "XC_kAXXCAttributeFrame": {
+                                                  "Width": 336,
+                                                  "Y": 469,
+                                                  "X": 33,
+                                                  "Height": 46
+                                                }
+                                              },
+                                              {
+                                                "XC_kAXXCAttributeAutomationType": 9,
+                                                "XC_kAXXCAttributeElementType": "RCTViewComponentView",
+                                                "XC_kAXXCAttributeIdentifier": "log-in-button",
+                                                "XC_kAXXCAttributeLabel": "Unlock",
+                                                "XC_kAXXCAttributeFrame": {
+                                                  "Height": 48,
+                                                  "X": 16,
+                                                  "Width": 370,
+                                                  "Y": 532
+                                                }
+                                              },
+                                              {
+                                                "XC_kAXXCAttributeAutomationType": 9,
+                                                "XC_kAXXCAttributeElementType": "RCTViewComponentView",
+                                                "XC_kAXXCAttributeIdentifier": "reset-wallet-button",
+                                                "XC_kAXXCAttributeLabel": "Forgot password?",
+                                                "XC_kAXXCAttributeFrame": {
+                                                  "Height": 48,
+                                                  "X": 16,
+                                                  "Width": 370,
+                                                  "Y": 596
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "XC_kAXXCAttributeAutomationType": 0,
+                                            "XC_kAXXCAttributeElementType": "_UIScrollViewScrollIndicator",
+                                            "XC_kAXXCAttributeLabel": "Vertical scroll bar, 1 page",
+                                            "XC_kAXXCAttributeValue": "0%",
+                                            "XC_kAXXCAttributeFrame": {
+                                              "Height": 750,
+                                              "X": 369,
+                                              "Width": 30,
+                                              "Y": 62
+                                            },
+                                            "XC_kAXXCAttributeChildren": [
+                                              {
+                                                "XC_kAXXCAttributeAutomationType": 0,
+                                                "XC_kAXXCAttributeElementType": "UIView",
+                                                "XC_kAXXCAttributeFrame": {
+                                                  "Height": 744,
+                                                  "Width": 3,
+                                                  "Y": 65,
+                                                  "X": 396
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "XC_kAXXCAttributeAutomationType": 0,
+                                            "XC_kAXXCAttributeElementType": "_UIScrollViewScrollIndicator",
+                                            "XC_kAXXCAttributeLabel": "Horizontal scroll bar, 1 page",
+                                            "XC_kAXXCAttributeValue": "0%",
+                                            "XC_kAXXCAttributeFrame": {
+                                              "Height": 30,
+                                              "X": 62,
+                                              "Width": 278,
+                                              "Y": 841
+                                            },
+                                            "XC_kAXXCAttributeChildren": [
+                                              {
+                                                "XC_kAXXCAttributeAutomationType": 0,
+                                                "XC_kAXXCAttributeElementType": "UIView",
+                                                "XC_kAXXCAttributeFrame": {
+                                                  "Height": 3,
+                                                  "Y": 868,
+                                                  "X": 65,
+                                                  "Width": 272
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "XC_kAXXCAttributeAutomationType": 0,
+                                    "XC_kAXXCAttributeElementType": "HybridRiveViewComponent",
+                                    "XC_kAXXCAttributeIdentifier": "fox-animation",
+                                    "XC_kAXXCAttributeFrame": {
+                                      "X": 0,
+                                      "Y": 548,
+                                      "Height": 350,
+                                      "Width": 402
+                                    },
+                                    "XC_kAXXCAttributeChildren": [
+                                      {
+                                        "XC_kAXXCAttributeAutomationType": 0,
+                                        "XC_kAXXCAttributeElementType": "RiveRuntime.RiveView",
+                                        "XC_kAXXCAttributeFrame": {
+                                          "Y": 548,
+                                          "Height": 350,
+                                          "X": 0,
+                                          "Width": 402
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "XC_kAXXCAttributeAutomationType": 24,
+                                "XC_kAXXCAttributeElementType": "_UIFloatingBarContainerView",
+                                "XC_kAXXCAttributeIdentifier": "Toolbar",
+                                "XC_kAXXCAttributeLabel": "Toolbar",
+                                "XC_kAXXCAttributeFrame": {
+                                  "X": 0,
+                                  "Y": 0,
+                                  "Height": 874,
+                                  "Width": 402
+                                },
+                                "XC_kAXXCAttributeChildren": [
+                                  {
+                                    "XC_kAXXCAttributeAutomationType": 0,
+                                    "XC_kAXXCAttributeElementType": "_TtGC5UIKitP10$1c5774cd822FloatingBarHostingViewVS_20FloatingBarContainer_",
+                                    "XC_kAXXCAttributeFrame": {
+                                      "Height": 874,
+                                      "Y": 0,
+                                      "X": 0,
+                                      "Width": 402
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "XC_kAXXCAttributeAutomationType": 24,
+                            "XC_kAXXCAttributeElementType": "_UIFloatingBarContainerView",
+                            "XC_kAXXCAttributeIdentifier": "Toolbar",
+                            "XC_kAXXCAttributeLabel": "Toolbar",
+                            "XC_kAXXCAttributeFrame": {
+                              "X": 0,
+                              "Y": 0,
+                              "Height": 874,
+                              "Width": 402
+                            },
+                            "XC_kAXXCAttributeChildren": [
+                              {
+                                "XC_kAXXCAttributeAutomationType": 0,
+                                "XC_kAXXCAttributeElementType": "_TtGC5UIKitP10$1c5774cd822FloatingBarHostingViewVS_20FloatingBarContainer_",
+                                "XC_kAXXCAttributeFrame": {
+                                  "Height": 874,
+                                  "Y": 0,
+                                  "Width": 402,
+                                  "X": 0
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "XC_kAXXCAttributeAutomationType": 0,
+                        "XC_kAXXCAttributeElementType": "RCTViewComponentView",
+                        "XC_kAXXCAttributeIdentifier": "",
+                        "XC_kAXXCAttributeFrame": {
+                          "X": 129,
+                          "Y": 365,
+                          "Height": 144,
+                          "Width": 144
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "XC_kAXXCAttributeAutomationType": 0,
+                    "XC_kAXXCAttributeElementType": "RCTDebuggingOverlay",
+                    "XC_kAXXCAttributeFrame": {
+                      "Height": 874,
+                      "Width": 402,
+                      "Y": 0,
+                      "X": 0
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "XC_kAXXCAttributeAutomationType": 2,
+        "XC_kAXXCAttributeElementType": "UITextEffectsWindow",
+        "XC_kAXXCAttributeFrame": {
+          "X": 0,
+          "Y": 0,
+          "Width": 402,
+          "Height": 874
+        },
+        "XC_kAXXCAttributeChildren": [
+          {
+            "XC_kAXXCAttributeAutomationType": 0,
+            "XC_kAXXCAttributeElementType": "UIEditingOverlayGestureView",
+            "XC_kAXXCAttributeFrame": {
+              "Y": 0,
+              "Height": 874,
+              "Width": 402,
+              "X": 0
+            }
+          }
+        ]
+      },
+      {
+        "XC_kAXXCAttributeAutomationType": 2,
+        "XC_kAXXCAttributeElementType": "EXDevMenu.DevMenuFABWindow",
+        "XC_kAXXCAttributeFrame": {
+          "X": 0,
+          "Y": 0,
+          "Height": 874,
+          "Width": 402
+        },
+        "XC_kAXXCAttributeChildren": [
+          {
+            "XC_kAXXCAttributeAutomationType": 0,
+            "XC_kAXXCAttributeElementType": "_TtGC7SwiftUI14_UIHostingViewV9EXDevMenu14DevMenuFABView_",
+            "XC_kAXXCAttributeFrame": {
+              "Height": 874,
+              "X": 0,
+              "Y": 0,
+              "Width": 402
+            },
+            "XC_kAXXCAttributeChildren": [
+              {
+                "XC_kAXXCAttributeAutomationType": 43,
+                "XC_kAXXCAttributeElementType": "SwiftUI.AccessibilityNode",
+                "XC_kAXXCAttributeIdentifier": "gearshape.fill",
+                "XC_kAXXCAttributeLabel": "Gear Shape, Filled",
+                "XC_kAXXCAttributeFrame": {
+                  "Height": 26,
+                  "X": 348,
+                  "Width": 26,
+                  "Y": 140.33333333333331
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

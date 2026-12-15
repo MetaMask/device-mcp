@@ -31,6 +31,8 @@ export class IdbConnection {
 
   #socket: string | undefined;
 
+  #executable: string | undefined;
+
   #alive = false;
 
   readonly #udid: string;
@@ -57,6 +59,19 @@ export class IdbConnection {
     return { ...process.env, IDB_COMPANION: this.#socket };
   }
 
+  /**
+   * The `idb_companion` executable that `connect` started, as found (a path
+   * or a name on `PATH`).
+   *
+   * @returns The executable.
+   */
+  get executable(): string {
+    if (!this.#executable) {
+      throw new Error('IDB companion is not connected');
+    }
+    return this.#executable;
+  }
+
   async connect(idbPath: string): Promise<void> {
     const candidates = [
       join(dirname(idbPath), 'idb_companion'),
@@ -77,6 +92,7 @@ export class IdbConnection {
         'idb_companion not found. Install it with brew install idb-companion.',
       );
     }
+    this.#executable = executable;
 
     // Remove directories left by device-mcp processes that died without
     // disposal. Runs once per process; never touches shared companions.

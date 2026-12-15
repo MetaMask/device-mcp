@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { access, readFile, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -11,7 +11,9 @@ import {
   mapIdbElement,
   IdbBackend,
 } from './idb-backend.js';
+import { IdbConnection } from './idb-connection.js';
 import { IdbUnavailableError } from './idb-errors.js';
+import { mapGuestElement } from './idb-guest-tree.js';
 import type { UIElement } from './types.js';
 import { findElement, generateLocators } from '../utils/element.js';
 import * as execModule from '../utils/exec.js';
@@ -31,6 +33,7 @@ vi.mock('./idb-connection.js', () => ({
         return connectionState.alive;
       },
       env: { IDB_COMPANION: '/tmp/private-companion.sock' },
+      executable: '/opt/homebrew/bin/idb_companion',
     };
   }),
 }));
@@ -41,7 +44,9 @@ const connectionOptions = {
 vi.mock('node:child_process', () => ({ spawn: vi.fn(), execFile: vi.fn() }));
 
 vi.mock('node:fs/promises', () => ({
+  access: vi.fn().mockRejectedValue(new Error('ENOENT')),
   readFile: vi.fn(),
+  realpath: vi.fn(async (path: string) => path),
 }));
 
 vi.mock('../utils/exec.js', () => ({
@@ -71,6 +76,8 @@ type ExecFileCallback = (
   stderr: string,
 ) => void;
 const mockReadFile = vi.mocked(readFile);
+const mockAccess = vi.mocked(access);
+const mockRealpath = vi.mocked(realpath);
 const mockSupportsApi = vi.mocked(platformModule.idbSupportsApiSelection);
 const mockChooseAxApi = vi.mocked(platformModule.chooseAxApi);
 const mockSupportsNested = vi.mocked(platformModule.idbSupportsNestedDescribe);
@@ -2418,6 +2425,64 @@ describe('IdbBackend.snapshot accessibility backend selection', () => {
     );
   });
 
+  it.each([
+    ['fails', null],
+    ['prints no tree', 'not json'],
+  ])(
+    'serves the read from the ax supplement when axbridge %s',
+    async (_name, axbridgeOutput) => {
+      mockSupportsApi.mockResolvedValue(true);
+      mockChooseAxApi.mockReturnValue('axbridge');
+      const ax = JSON.stringify([{ type: 'Button', AXUniqueId: 'ax-only' }]);
+      mockExecStrict.mockImplementation(async (_cmd, args) => {
+        if (args?.includes('--json')) {
+          return JSON.stringify({ os_version: '27.0' });
+        }
+        if (args?.includes('axbridge')) {
+          if (axbridgeOutput === null) {
+            throw new Error('axbridge failed');
+          }
+          return axbridgeOutput;
+        }
+        return ax;
+      });
+
+      const result = await backend.snapshot();
+
+      expect(
+        mockExecStrict.mock.calls.filter(([, args]) =>
+          args?.includes('describe-all'),
+        ),
+      ).toHaveLength(2);
+      expect(result.raw).toBe(ax);
+      expect(result.warnings).toStrictEqual([
+        'ax-tree-fallback(from=axbridge,to=ax,reason=error)',
+      ]);
+    },
+  );
+
+  it('reads ax again when the ax supplement also failed', async () => {
+    mockSupportsApi.mockResolvedValue(true);
+    mockChooseAxApi.mockReturnValue('axbridge');
+    let axReads = 0;
+    mockExecStrict.mockImplementation(async (_cmd, args) => {
+      if (args?.includes('--json')) {
+        return JSON.stringify({ os_version: '27.0' });
+      }
+      if (args?.includes('axbridge')) {
+        throw new Error('axbridge failed');
+      }
+      axReads += 1;
+      if (axReads === 1) {
+        throw new Error('ax failed');
+      }
+      return JSON.stringify([]);
+    });
+
+    expect((await backend.snapshot()).hierarchy).toStrictEqual([]);
+    expect(axReads).toBe(2);
+  });
+
   it('warns not-responding when axbridge does not respond and ax serves the read', async () => {
     mockSupportsApi.mockResolvedValue(true);
     mockChooseAxApi.mockReturnValue('axbridge');
@@ -2852,12 +2917,17 @@ describe('IdbBackend.snapshot accessibility backend selection', () => {
     });
 
     it.each(['not json', 'null'])(
-      'keeps requesting --format complete after the output %s',
+      'refuses the output %s and keeps requesting --format complete',
       async (first) => {
         mockExecStrict.mockResolvedValueOnce(first);
         mockExecStrict.mockResolvedValue(document(false));
 
-        await backend.snapshot();
+        await expect(backend.snapshot()).rejects.toThrow(
+          expect.objectContaining({
+            name: 'InvalidAxTreeError',
+            message: `idb ui describe-all returned no accessibility tree: ${first}`,
+          }),
+        );
         await backend.snapshot();
 
         expect(describeCalls()).toStrictEqual([
@@ -3035,6 +3105,239 @@ describe('IdbBackend.snapshot accessibility backend selection', () => {
     await expect(backend.snapshot()).rejects.toThrow(
       'idb ui describe-all failed for all accessibility backends',
     );
+  });
+});
+
+describe('IdbBackend.snapshot guest reader', () => {
+  const udid = 'AAAA1111-BBBB-CCCC-DDDD-EEEE2222FFFF';
+  const simctl = '/Xcode/usr/bin/simctl';
+  const reader =
+    '/opt/homebrew/Cellar/idb-companion/1.7.1/libexec/Resources/SimulatorFrameworkBridge-iOS';
+  const loginRead = readFileSync(
+    join(__dirname, '__fixtures__', 'idb-guest-login.json'),
+    'utf8',
+  );
+  const loginTree = (JSON.parse(loginRead) as { tree: Record<string, unknown> })
+    .tree;
+  const axbridge = JSON.stringify([{ type: 'Button', AXUniqueId: 'axbridge' }]);
+  let backend: IdbBackend;
+
+  const guestCalls = (): unknown[][] =>
+    mockExec.mock.calls.filter(([cmd]) => cmd === simctl);
+  const describeAllCalls = (): unknown[][] =>
+    mockExecStrict.mock.calls.filter(([, args]) =>
+      args?.includes('describe-all'),
+    );
+
+  /**
+   * @param guest - What the guest read prints, or an error to reject with.
+   * @param targetType - The `target_type` of `idb describe --json`.
+   */
+  const mockDevice = (
+    guest: string | Error,
+    targetType = 'simulator',
+  ): void => {
+    mockExecStrict.mockImplementation(async (cmd, args) => {
+      if (cmd === 'xcrun' && args?.[0] === '-f') {
+        return `${simctl}\n`;
+      }
+      if (args?.includes('--json')) {
+        return JSON.stringify({
+          os_version: '27.0',
+          target_type: targetType,
+          screen_dimensions: { width_points: 402, height_points: 874 },
+        });
+      }
+      return axbridge;
+    });
+    mockExec.mockImplementation(async (cmd) => {
+      if (cmd !== simctl) {
+        return { exitCode: 0, stdout: '', stderr: '' };
+      }
+      if (guest instanceof Error) {
+        throw guest;
+      }
+      return { exitCode: 0, stdout: guest, stderr: '' };
+    });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSupportsApi.mockResolvedValue(true);
+    mockChooseAxApi.mockReturnValue('axbridge');
+    mockAccess.mockResolvedValue(undefined);
+    mockRealpath.mockResolvedValue(
+      '/opt/homebrew/Cellar/idb-companion/1.7.1/libexec/idb_companion',
+    );
+    backend = new IdbBackend(udid);
+  });
+
+  afterEach(() => {
+    mockSupportsApi.mockResolvedValue(false);
+    mockChooseAxApi.mockReturnValue(null);
+    mockAccess.mockRejectedValue(new Error('ENOENT'));
+    mockRealpath.mockImplementation(async (path) => String(path));
+  });
+
+  it('reads the tree with the guest reader only, once per snapshot', async () => {
+    mockDevice(loginRead);
+
+    const first = await backend.snapshot();
+    await backend.snapshot();
+
+    const hierarchy = [mapGuestElement(loginTree)];
+    expect(first).toStrictEqual({
+      platform: 'ios',
+      hierarchy,
+      raw: JSON.stringify(hierarchy),
+      timestamp: expect.any(Number),
+    });
+    expect(mockAccess).toHaveBeenCalledExactlyOnceWith(reader, 1);
+    const guestCall = [
+      simctl,
+      [
+        'spawn',
+        udid,
+        reader,
+        'accessibility',
+        'describe',
+        '--x',
+        '201',
+        '--y',
+        '437',
+        '--traversal',
+        'view-hierarchy',
+        '--max-depth',
+        '100',
+        '--max-nodes',
+        '5000',
+        '--automation-mode',
+        'true',
+      ],
+      { timeoutMs: 15_000 },
+    ];
+    expect(guestCalls()).toStrictEqual([guestCall, guestCall]);
+    expect(describeAllCalls()).toHaveLength(0);
+  });
+
+  it('gives the same raw for the same tree printed in another key order', async () => {
+    const reversed = (node: Record<string, unknown>): Record<string, unknown> =>
+      Object.fromEntries(
+        Object.entries(node)
+          .reverse()
+          .map(([key, value]) => [
+            key,
+            Array.isArray(value)
+              ? value.map((child) => reversed(child as Record<string, unknown>))
+              : value,
+          ]),
+      );
+    mockDevice(loginRead);
+    const first = await backend.snapshot();
+    mockDevice(JSON.stringify({ tree: reversed(loginTree), ok: true }));
+
+    const second = await backend.snapshot();
+
+    expect(second.raw).toBe(first.raw);
+  });
+
+  it('warns when the guest reader cut the tree', async () => {
+    mockDevice(
+      JSON.stringify({ ok: true, truncated: true, tree: { ...loginTree } }),
+    );
+
+    const { warnings } = await backend.snapshot();
+
+    expect(warnings).toStrictEqual([
+      'ax-tree-truncated(backend=guest,depth=14,nodes=38)',
+    ]);
+  });
+
+  it.each([
+    [
+      'answers not responding',
+      JSON.stringify({
+        ok: false,
+        error: 'Error kAXErrorIllegalArgument getting snapshot',
+        error_kind: 'application_not_responding',
+      }),
+      'not-responding',
+    ],
+    ['answers ok:false', JSON.stringify({ ok: false }), 'error'],
+    ['prints no JSON', 'Killed: 9', 'error'],
+    ['cannot be spawned', new Error('spawn EACCES'), 'error'],
+  ])(
+    'falls back to describe-all with a warning when the guest reader %s',
+    async (_name, guest, reason) => {
+      mockDevice(guest);
+
+      const result = await backend.snapshot();
+
+      expect(result.raw).toBe(axbridge);
+      expect(result.warnings).toStrictEqual([
+        `ax-tree-fallback(from=guest,to=axbridge,reason=${reason})`,
+      ]);
+    },
+  );
+
+  it('names the fallback describe-all when idb cannot select an --api', async () => {
+    mockSupportsApi.mockResolvedValue(false);
+    mockDevice('Killed: 9');
+
+    const { warnings } = await backend.snapshot();
+
+    expect(warnings).toStrictEqual([
+      'ax-tree-fallback(from=guest,to=describe-all,reason=error)',
+    ]);
+  });
+
+  it.each([
+    [
+      'the companion has no guest reader',
+      () => mockAccess.mockRejectedValue(new Error('ENOENT')),
+      'simulator',
+    ],
+    ['the target is a physical device', () => undefined, 'device'],
+  ])(
+    'reads with describe-all without a warning when %s',
+    async (_name, arrange, targetType) => {
+      mockDevice(loginRead, targetType);
+      arrange();
+
+      const result = await backend.snapshot();
+
+      expect(guestCalls()).toHaveLength(0);
+      expect(result.raw).toBe(axbridge);
+      expect(result).not.toHaveProperty('warnings');
+    },
+  );
+
+  it('resolves a companion found on PATH through which', async () => {
+    vi.mocked(IdbConnection).mockImplementationOnce(
+      function mockIdbConnection() {
+        return {
+          ...connectionMocks,
+          alive: true,
+          env: connectionOptions.env,
+          executable: 'idb_companion',
+        } as unknown as IdbConnection;
+      },
+    );
+    backend = new IdbBackend(udid);
+    mockDevice(loginRead);
+    const fallback = mockExecStrict.getMockImplementation();
+    mockExecStrict.mockImplementation(async (cmd, args, options) =>
+      cmd === 'which'
+        ? '/opt/homebrew/bin/idb_companion\n'
+        : (fallback?.(cmd, args, options) ?? ''),
+    );
+
+    await backend.snapshot();
+
+    expect(mockRealpath).toHaveBeenCalledExactlyOnceWith(
+      '/opt/homebrew/bin/idb_companion',
+    );
+    expect(guestCalls()).toHaveLength(1);
   });
 });
 

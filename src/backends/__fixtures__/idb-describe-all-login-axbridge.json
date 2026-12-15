@@ -1,0 +1,559 @@
+{
+  "backend": "axbridge-exclusive",
+  "truncated": false,
+  "elements": [
+    {
+      "type": "Other",
+      "identifier": null,
+      "label": "MetaMask",
+      "value": null,
+      "frame": {
+        "height": 874,
+        "width": 402,
+        "x": 0,
+        "y": 0
+      },
+      "enabled": null,
+      "children": [
+        {
+          "type": "Application",
+          "identifier": null,
+          "label": null,
+          "value": null,
+          "frame": {
+            "height": 874,
+            "width": 402,
+            "x": 0,
+            "y": 0
+          },
+          "enabled": null,
+          "children": [
+            {
+              "type": "DevLauncherWrapperView",
+              "identifier": null,
+              "label": null,
+              "value": null,
+              "frame": {
+                "height": 874,
+                "width": 402,
+                "x": 0,
+                "y": 0
+              },
+              "enabled": null,
+              "children": [
+                {
+                  "type": "RCTRootComponentView",
+                  "identifier": null,
+                  "label": null,
+                  "value": null,
+                  "frame": {
+                    "height": 874,
+                    "width": 402,
+                    "x": 0,
+                    "y": 0
+                  },
+                  "enabled": null,
+                  "children": [
+                    {
+                      "type": "KeyboardControllerView",
+                      "identifier": null,
+                      "label": null,
+                      "value": null,
+                      "frame": {
+                        "height": 874,
+                        "width": 402,
+                        "x": 0,
+                        "y": 0
+                      },
+                      "enabled": null,
+                      "children": [
+                        {
+                          "type": "RCTViewComponentView",
+                          "identifier": null,
+                          "label": null,
+                          "value": null,
+                          "frame": {
+                            "height": 874,
+                            "width": 402,
+                            "x": 0,
+                            "y": 0
+                          },
+                          "enabled": null,
+                          "children": []
+                        },
+                        {
+                          "type": "UILayoutContainerView",
+                          "identifier": null,
+                          "label": null,
+                          "value": null,
+                          "frame": {
+                            "height": 874,
+                            "width": 402,
+                            "x": 0,
+                            "y": 0
+                          },
+                          "enabled": null,
+                          "children": [
+                            {
+                              "type": "UILayoutContainerView",
+                              "identifier": null,
+                              "label": null,
+                              "value": null,
+                              "frame": {
+                                "height": 874,
+                                "width": 402,
+                                "x": 0,
+                                "y": 0
+                              },
+                              "enabled": null,
+                              "children": [
+                                {
+                                  "type": "RNSSafeAreaViewComponentView",
+                                  "identifier": null,
+                                  "label": null,
+                                  "value": null,
+                                  "frame": {
+                                    "height": 874,
+                                    "width": 402,
+                                    "x": 0,
+                                    "y": 0
+                                  },
+                                  "enabled": null,
+                                  "children": [
+                                    {
+                                      "type": "RCTViewComponentView",
+                                      "identifier": "",
+                                      "label": null,
+                                      "value": null,
+                                      "frame": {
+                                        "height": 874,
+                                        "width": 402,
+                                        "x": 0,
+                                        "y": 0
+                                      },
+                                      "enabled": null,
+                                      "children": []
+                                    },
+                                    {
+                                      "type": "RNCSafeAreaViewComponentView",
+                                      "identifier": "",
+                                      "label": null,
+                                      "value": null,
+                                      "frame": {
+                                        "height": 874,
+                                        "width": 402,
+                                        "x": 0,
+                                        "y": 0
+                                      },
+                                      "enabled": null,
+                                      "children": [
+                                        {
+                                          "type": "ScrollView",
+                                          "identifier": null,
+                                          "label": null,
+                                          "value": null,
+                                          "frame": {
+                                            "height": 812,
+                                            "width": 402,
+                                            "x": 0,
+                                            "y": 62
+                                          },
+                                          "enabled": null,
+                                          "children": [
+                                            {
+                                              "type": "RCTViewComponentView",
+                                              "identifier": null,
+                                              "label": null,
+                                              "value": null,
+                                              "frame": {
+                                                "height": 812,
+                                                "width": 402,
+                                                "x": 0,
+                                                "y": 62
+                                              },
+                                              "enabled": null,
+                                              "children": [
+                                                {
+                                                  "type": "RCTViewComponentView",
+                                                  "identifier": "login",
+                                                  "label": null,
+                                                  "value": null,
+                                                  "frame": {
+                                                    "height": 780,
+                                                    "width": 402,
+                                                    "x": 0,
+                                                    "y": 78
+                                                  },
+                                                  "enabled": null,
+                                                  "children": []
+                                                },
+                                                {
+                                                  "type": "RCTViewComponentView",
+                                                  "identifier": "login-download-logs-button",
+                                                  "label": null,
+                                                  "value": null,
+                                                  "frame": {
+                                                    "height": 104,
+                                                    "width": 192,
+                                                    "x": 105,
+                                                    "y": 228
+                                                  },
+                                                  "enabled": null,
+                                                  "children": [
+                                                    {
+                                                      "type": "RNSVGSvgView",
+                                                      "identifier": "metamask-wordmark",
+                                                      "label": null,
+                                                      "value": null,
+                                                      "frame": {
+                                                        "height": 104,
+                                                        "width": 192,
+                                                        "x": 105,
+                                                        "y": 228
+                                                      },
+                                                      "enabled": null,
+                                                      "children": [
+                                                        {
+                                                          "type": "RNSVGPath",
+                                                          "identifier": null,
+                                                          "label": null,
+                                                          "value": null,
+                                                          "frame": {
+                                                            "height": 103.93158729903791,
+                                                            "width": 191.6528558023274,
+                                                            "x": 105.17289473735188,
+                                                            "y": 228.03421052682558
+                                                          },
+                                                          "enabled": null,
+                                                          "children": []
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "RCTViewComponentView",
+                                                  "identifier": "login-password-field",
+                                                  "label": null,
+                                                  "value": null,
+                                                  "frame": {
+                                                    "height": 48,
+                                                    "width": 370,
+                                                    "x": 16,
+                                                    "y": 468
+                                                  },
+                                                  "enabled": null,
+                                                  "children": []
+                                                },
+                                                {
+                                                  "type": "SecureTextField",
+                                                  "identifier": "login-password-input",
+                                                  "label": "login-password-input",
+                                                  "value": "Enter password",
+                                                  "frame": {
+                                                    "height": 46,
+                                                    "width": 336,
+                                                    "x": 33,
+                                                    "y": 469
+                                                  },
+                                                  "enabled": null,
+                                                  "children": []
+                                                },
+                                                {
+                                                  "type": "Button",
+                                                  "identifier": "log-in-button",
+                                                  "label": "Unlock",
+                                                  "value": null,
+                                                  "frame": {
+                                                    "height": 48,
+                                                    "width": 370,
+                                                    "x": 16,
+                                                    "y": 532
+                                                  },
+                                                  "enabled": null,
+                                                  "children": []
+                                                },
+                                                {
+                                                  "type": "Button",
+                                                  "identifier": "reset-wallet-button",
+                                                  "label": "Forgot password?",
+                                                  "value": null,
+                                                  "frame": {
+                                                    "height": 48,
+                                                    "width": 370,
+                                                    "x": 16,
+                                                    "y": 596
+                                                  },
+                                                  "enabled": null,
+                                                  "children": []
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "type": "_UIScrollViewScrollIndicator",
+                                              "identifier": null,
+                                              "label": "Vertical scroll bar, 1 page",
+                                              "value": "0%",
+                                              "frame": {
+                                                "height": 750,
+                                                "width": 30,
+                                                "x": 369,
+                                                "y": 62
+                                              },
+                                              "enabled": null,
+                                              "children": [
+                                                {
+                                                  "type": "UIView",
+                                                  "identifier": null,
+                                                  "label": null,
+                                                  "value": null,
+                                                  "frame": {
+                                                    "height": 744,
+                                                    "width": 3,
+                                                    "x": 396,
+                                                    "y": 65
+                                                  },
+                                                  "enabled": null,
+                                                  "children": []
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "type": "_UIScrollViewScrollIndicator",
+                                              "identifier": null,
+                                              "label": "Horizontal scroll bar, 1 page",
+                                              "value": "0%",
+                                              "frame": {
+                                                "height": 30,
+                                                "width": 278,
+                                                "x": 62,
+                                                "y": 841
+                                              },
+                                              "enabled": null,
+                                              "children": [
+                                                {
+                                                  "type": "UIView",
+                                                  "identifier": null,
+                                                  "label": null,
+                                                  "value": null,
+                                                  "frame": {
+                                                    "height": 3,
+                                                    "width": 272,
+                                                    "x": 65,
+                                                    "y": 868
+                                                  },
+                                                  "enabled": null,
+                                                  "children": []
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "HybridRiveViewComponent",
+                                      "identifier": "fox-animation",
+                                      "label": null,
+                                      "value": null,
+                                      "frame": {
+                                        "height": 350,
+                                        "width": 402,
+                                        "x": 0,
+                                        "y": 548
+                                      },
+                                      "enabled": null,
+                                      "children": [
+                                        {
+                                          "type": "RiveRuntime.RiveView",
+                                          "identifier": null,
+                                          "label": null,
+                                          "value": null,
+                                          "frame": {
+                                            "height": 350,
+                                            "width": 402,
+                                            "x": 0,
+                                            "y": 548
+                                          },
+                                          "enabled": null,
+                                          "children": []
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "Toolbar",
+                                  "identifier": "Toolbar",
+                                  "label": "Toolbar",
+                                  "value": null,
+                                  "frame": {
+                                    "height": 874,
+                                    "width": 402,
+                                    "x": 0,
+                                    "y": 0
+                                  },
+                                  "enabled": null,
+                                  "children": [
+                                    {
+                                      "type": "FloatingBarHostingView",
+                                      "identifier": null,
+                                      "label": null,
+                                      "value": null,
+                                      "frame": {
+                                        "height": 874,
+                                        "width": 402,
+                                        "x": 0,
+                                        "y": 0
+                                      },
+                                      "enabled": null,
+                                      "children": []
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "Toolbar",
+                              "identifier": "Toolbar",
+                              "label": "Toolbar",
+                              "value": null,
+                              "frame": {
+                                "height": 874,
+                                "width": 402,
+                                "x": 0,
+                                "y": 0
+                              },
+                              "enabled": null,
+                              "children": [
+                                {
+                                  "type": "FloatingBarHostingView",
+                                  "identifier": null,
+                                  "label": null,
+                                  "value": null,
+                                  "frame": {
+                                    "height": 874,
+                                    "width": 402,
+                                    "x": 0,
+                                    "y": 0
+                                  },
+                                  "enabled": null,
+                                  "children": []
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "RCTViewComponentView",
+                          "identifier": "",
+                          "label": null,
+                          "value": null,
+                          "frame": {
+                            "height": 144,
+                            "width": 144,
+                            "x": 129,
+                            "y": 365
+                          },
+                          "enabled": null,
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "RCTDebuggingOverlay",
+                      "identifier": null,
+                      "label": null,
+                      "value": null,
+                      "frame": {
+                        "height": 874,
+                        "width": 402,
+                        "x": 0,
+                        "y": 0
+                      },
+                      "enabled": null,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Application",
+          "identifier": null,
+          "label": null,
+          "value": null,
+          "frame": {
+            "height": 874,
+            "width": 402,
+            "x": 0,
+            "y": 0
+          },
+          "enabled": null,
+          "children": [
+            {
+              "type": "UIEditingOverlayGestureView",
+              "identifier": null,
+              "label": null,
+              "value": null,
+              "frame": {
+                "height": 874,
+                "width": 402,
+                "x": 0,
+                "y": 0
+              },
+              "enabled": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "type": "Application",
+          "identifier": null,
+          "label": null,
+          "value": null,
+          "frame": {
+            "height": 874,
+            "width": 402,
+            "x": 0,
+            "y": 0
+          },
+          "enabled": null,
+          "children": [
+            {
+              "type": "_UIHostingView",
+              "identifier": null,
+              "label": null,
+              "value": null,
+              "frame": {
+                "height": 874,
+                "width": 402,
+                "x": 0,
+                "y": 0
+              },
+              "enabled": null,
+              "children": [
+                {
+                  "type": "Image",
+                  "identifier": "gearshape.fill",
+                  "label": "Gear Shape, Filled",
+                  "value": null,
+                  "frame": {
+                    "height": 26,
+                    "width": 26,
+                    "x": 348,
+                    "y": 140.33333333333331
+                  },
+                  "enabled": null,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
