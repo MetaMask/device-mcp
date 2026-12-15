@@ -15,22 +15,6 @@ const guestTree = (name: string): Record<string, unknown> =>
 const depth = (element: UIElement): number =>
   1 + Math.max(0, ...(element.children ?? []).map(depth));
 
-/**
- * The deepest root-to-leaf path of wallet home (64 levels), nested back into
- * a tree.
- *
- * @returns The guest tree.
- */
-const walletHomePath = (): Record<string, unknown> =>
-  (
-    JSON.parse(fixture('idb-guest-wallet-home-path.json')) as {
-      path: Record<string, unknown>[];
-    }
-  ).path.reduceRight((child, node) => ({
-    ...node,
-    XC_kAXXCAttributeChildren: [child],
-  }));
-
 describe('mapGuestElement', () => {
   it('maps the guest read of a screen like idb axbridge maps the same screen', () => {
     expect([mapGuestElement(guestTree('idb-guest-login.json'))]).toStrictEqual(
@@ -39,12 +23,34 @@ describe('mapGuestElement', () => {
   });
 
   it('maps a tree deeper than the XCTest snapshot limit in full', () => {
-    const root = mapGuestElement(walletHomePath());
+    const button = {
+      XC_kAXXCAttributeAutomationType: 9,
+      XC_kAXXCAttributeIdentifier: 'wallet-buy-button',
+      XC_kAXXCAttributeLabel: 'Buy',
+      XC_kAXXCAttributeFrame: { X: 16, Y: 242, Width: 87, Height: 73 },
+    };
+    const tree = Array.from({ length: 63 }).reduce<Record<string, unknown>>(
+      (child) => ({
+        XC_kAXXCAttributeElementType: 'RCTViewComponentView',
+        XC_kAXXCAttributeChildren: [child],
+      }),
+      button,
+    );
+
+    const root = mapGuestElement(tree);
 
     expect(depth(root)).toBe(64);
     expect(
       findElement([root], { identifier: 'wallet-buy-button' }),
-    ).toMatchObject({ label: 'Buy', frame: { x: 16, y: 242 } });
+    ).toStrictEqual({
+      type: 'Button',
+      label: 'Buy',
+      value: undefined,
+      identifier: 'wallet-buy-button',
+      frame: { x: 16, y: 242, width: 87, height: 73 },
+      enabled: true,
+      children: undefined,
+    });
   });
 
   it.each([
