@@ -79,6 +79,23 @@ describe('mapGuestElement', () => {
       });
     },
   );
+
+  it('reads text attributes that are not strings as strings', () => {
+    const element = mapGuestElement({
+      XC_kAXXCAttributeAutomationType: 40,
+      XC_kAXXCAttributeIdentifier: 42,
+      XC_kAXXCAttributeLabel: null,
+      XC_kAXXCAttributeValue: 1,
+    });
+
+    expect(element).toMatchObject({
+      type: 'Switch',
+      identifier: '42',
+      label: undefined,
+      value: '1',
+    });
+    expect(findElement([element], { text: '1' })).toBe(element);
+  });
 });
 
 describe('demangleClassName', () => {

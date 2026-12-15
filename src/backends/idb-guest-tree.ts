@@ -158,9 +158,9 @@ export function mapGuestElement(node: Record<string, unknown>): UIElement {
 
   return {
     type: guestType(node),
-    label: node[`${ATTRIBUTE}Label`] as string | undefined,
-    value: node[`${ATTRIBUTE}Value`] as string | undefined,
-    identifier: node[`${ATTRIBUTE}Identifier`] as string | undefined,
+    label: text(node[`${ATTRIBUTE}Label`]),
+    value: text(node[`${ATTRIBUTE}Value`]),
+    identifier: text(node[`${ATTRIBUTE}Identifier`]),
     frame: {
       x: frame?.X ?? 0,
       y: frame?.Y ?? 0,
@@ -173,6 +173,21 @@ export function mapGuestElement(node: Record<string, unknown>): UIElement {
         ? children.map(mapGuestElement)
         : undefined,
   };
+}
+
+/**
+ * A text attribute of a guest node as a string. The guest prints raw JSON,
+ * so a value such as a switch state or a slider position can be a number or
+ * a boolean; element queries match text with string methods.
+ *
+ * @param attribute - The attribute value.
+ * @returns The string, or undefined when the attribute is absent or null.
+ */
+function text(attribute: unknown): string | undefined {
+  if (attribute === undefined || attribute === null) {
+    return undefined;
+  }
+  return typeof attribute === 'string' ? attribute : JSON.stringify(attribute);
 }
 
 /**
