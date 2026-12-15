@@ -15,23 +15,8 @@ on:
 permissions: {}
 
 jobs:
-  publish-release:
-    name: Publish to GitHub
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-      - uses: MetaMask/action-publish-release@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
   publish-npm:
     name: Publish to npm
-    needs: publish-release
     permissions:
       contents: read
       id-token: write
@@ -48,3 +33,18 @@ jobs:
           "ANDROID_HELPER_KEYSTORE_PASSWORD": ${{ toJSON(secrets.ANDROID_HELPER_KEYSTORE_PASSWORD) }},
           "ANDROID_HELPER_KEY_ALIAS": ${{ toJSON(secrets.ANDROID_HELPER_KEY_ALIAS) }}
         }
+
+  publish-github:
+    name: Publish to GitHub
+    needs: publish-npm
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: MetaMask/action-publish-release@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
