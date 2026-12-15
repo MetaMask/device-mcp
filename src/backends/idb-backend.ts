@@ -682,11 +682,7 @@ export class IdbBackend implements DeviceBackend {
       return { raw, read };
     }
     this.#idbSupportsComplete = false;
-    const legacy = await this.#execStrict(
-      this.#idbPath,
-      this.#describeAllArgs(api),
-    );
-    return { raw: legacy, read: parseIdbDescribeAll(legacy) };
+    return this.#describeAllOnce(api);
   }
 
   /**
