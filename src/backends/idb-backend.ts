@@ -558,7 +558,7 @@ export class IdbBackend implements DeviceBackend {
         '--automation-mode',
         'true',
       ],
-      { timeoutMs: 15_000 },
+      { timeoutMs: 6_000 },
     );
     const answer = JSON.parse(stdout) as Record<string, unknown>;
     if (

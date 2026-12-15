@@ -3214,7 +3214,7 @@ describe('IdbBackend.snapshot guest reader', () => {
         '--automation-mode',
         'true',
       ],
-      { timeoutMs: 15_000 },
+      { timeoutMs: 6_000 },
     ];
     expect(guestCalls()).toStrictEqual([guestCall, guestCall]);
     expect(describeAllCalls()).toHaveLength(0);
