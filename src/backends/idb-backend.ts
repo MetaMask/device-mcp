@@ -99,16 +99,35 @@ class InvalidAxTreeError extends Error {
   }
 }
 
-/** The companion's guest reader answered without a tree. */
+/**
+ * Guest `error_kind` answers that every later read on the connection would
+ * get too: a request this reader does not accept, or a reader that cannot
+ * bind its frameworks or do the read on this simulator.
+ */
+const PERMANENT_GUEST_FAILURES = new Set([
+  'bad_request',
+  'reader_unavailable',
+  'capability_unavailable',
+]);
+
+/** The companion's guest reader could not run, or answered without a tree. */
 class GuestReadError extends Error {
   readonly kind: string | undefined;
 
-  constructor(kind: unknown, message: unknown) {
+  /** Whether every later read on this connection would fail the same way. */
+  readonly permanent: boolean;
+
+  constructor(
+    kind: unknown,
+    message: unknown,
+    permanent = typeof kind === 'string' && PERMANENT_GUEST_FAILURES.has(kind),
+  ) {
     super(
       `Guest accessibility read failed: ${typeof message === 'string' ? message : 'no tree'}`,
     );
     this.name = 'GuestReadError';
     this.kind = typeof kind === 'string' ? kind : undefined;
+    this.permanent = permanent;
   }
 }
 
@@ -155,8 +174,14 @@ export class IdbBackend implements DeviceBackend {
    */
   #idbSupportsComplete = false;
 
-  /** Resolved on every connect; undefined when the companion has none. */
+  /**
+   * Resolved on every connect; undefined when the companion has none, or
+   * after a read failure that every later read would repeat.
+   */
   #guest: GuestReader | undefined;
+
+  /** Whether the missing guest reader was already reported on stderr. */
+  #guestMissingReported = false;
 
   #recordingProcess: ChildProcess | null = null;
 
@@ -255,7 +280,12 @@ export class IdbBackend implements DeviceBackend {
       await this.#connection.connect(this.#idbPath);
       [, this.#guest] = await Promise.all([
         this.#enableSimulatorAccessibility(),
-        resolveGuestReader(this.#connection.executable),
+        resolveGuestReader(this.#connection.executable).catch(
+          (error: unknown) => {
+            this.#reportGuestMissing(error);
+            return undefined;
+          },
+        ),
       ]);
       this.#describeCache = undefined;
       this.#generation += 1;
@@ -383,6 +413,27 @@ export class IdbBackend implements DeviceBackend {
   }
 
   /**
+   * Say once on stderr (off the MCP stdio transport) that the companion has
+   * no guest reader, so a deep screen that comes back partial has a known
+   * cause.
+   *
+   * @param error - Why the guest reader was not found.
+   */
+  #reportGuestMissing(error: unknown): void {
+    if (this.#guestMissingReported) {
+      return;
+    }
+    this.#guestMissingReported = true;
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(
+      `idb snapshot: the idb-companion guest reader is unavailable (${reason}). ` +
+        'It needs idb-companion 1.7.1 or later. Snapshots use ' +
+        '`idb ui describe-all`, which cannot read screens deeper than about ' +
+        '62 levels.',
+    );
+  }
+
+  /**
    * Enable the simulator's software accessibility bridge, which `idb ui
    * describe-all` reads. React Native publishes its UI to this bridge; when
    * `ApplicationAccessibilityEnabled` is off, idb sees only native UIKit views
@@ -391,6 +442,13 @@ export class IdbBackend implements DeviceBackend {
    * test runner enables the bridge as a side effect; idb does not, so we set
    * it explicitly. The value is read when an app initializes accessibility, so
    * callers should launch/relaunch the app after connecting.
+   *
+   * The guest reader also turns on the simulator's accessibility automation
+   * mode (`--automation-mode true` on each read). Like this preference, it is
+   * a device-wide setting and stays on after the read. It is asked for on
+   * every read, not once here: iOS turns it off for the whole simulator when
+   * another accessibility client exits, and the reader only writes it when it
+   * is off.
    */
   async #enableSimulatorAccessibility(): Promise<void> {
     try {
@@ -497,6 +555,14 @@ export class IdbBackend implements DeviceBackend {
     try {
       read = await this.#guestRead(guest, screen);
     } catch (error) {
+      if (error instanceof GuestReadError && error.permanent) {
+        // Until the next connect; a busy app or a timeout is retried instead.
+        this.#guest = undefined;
+        console.error(
+          `idb snapshot: ${error.message}. The guest reader is off until ` +
+            'the next connect; snapshots use `idb ui describe-all`.',
+        );
+      }
       return this.#snapshotFromDescribeAll(error);
     }
     const hierarchy = [mapGuestElement(read.tree)];
@@ -536,7 +602,9 @@ export class IdbBackend implements DeviceBackend {
     guest: GuestReader,
     screen: WindowSize,
   ): Promise<{ tree: Record<string, unknown>; truncated: boolean }> {
-    // On failure the reader exits 1 and still prints its JSON answer.
+    // `exec`, not `#execStrict`: the reader runs through `simctl`, not the
+    // companion socket, so companion recovery does not apply. On failure the
+    // reader exits 1 and still prints its JSON answer.
     const { stdout } = await exec(
       guest.simctl,
       [
@@ -559,7 +627,16 @@ export class IdbBackend implements DeviceBackend {
         'true',
       ],
       { timeoutMs: 6_000 },
-    );
+    ).catch((error: unknown) => {
+      // `simctl` itself could not be started.
+      throw new GuestReadError(
+        undefined,
+        error instanceof Error ? error.message : String(error),
+        true,
+      );
+    });
+    // Not JSON: the reader was killed or timed out (`exec` reports both as
+    // exit 1), which a later read can recover from.
     const answer = JSON.parse(stdout) as Record<string, unknown>;
     if (
       answer.ok !== true ||
@@ -1424,28 +1501,24 @@ function screenPoints(info: Record<string, unknown>): WindowSize | undefined {
  * path that spawns it.
  *
  * @param companion - The companion executable, as `IdbConnection` found it.
- * @returns The reader, or undefined when this companion has none.
+ * @returns The reader.
+ * @throws When this companion has none (before 1.6.5 it is named
+ * `SimulatorFrameworkBridge`) or `simctl` cannot be found.
  */
-async function resolveGuestReader(
-  companion: string,
-): Promise<GuestReader | undefined> {
-  try {
-    const path = companion.includes('/')
-      ? companion
-      : (await execStrict('which', [companion])).trim();
-    const reader = join(
-      dirname(await realpath(path)),
-      '..',
-      'libexec',
-      'Resources',
-      'SimulatorFrameworkBridge-iOS',
-    );
-    await access(reader, constants.X_OK);
-    const simctl = (await execStrict('xcrun', ['-f', 'simctl'])).trim();
-    return { reader, simctl };
-  } catch {
-    return undefined;
-  }
+async function resolveGuestReader(companion: string): Promise<GuestReader> {
+  const path = companion.includes('/')
+    ? companion
+    : (await execStrict('which', [companion])).trim();
+  const reader = join(
+    dirname(await realpath(path)),
+    '..',
+    'libexec',
+    'Resources',
+    'SimulatorFrameworkBridge-iOS',
+  );
+  await access(reader, constants.X_OK);
+  const simctl = (await execStrict('xcrun', ['-f', 'simctl'])).trim();
+  return { reader, simctl };
 }
 
 type Attempt<Result> = {

@@ -240,7 +240,11 @@ Elements are identified by accessibility attributes — not internal refs. Every
 
 ¹ `enter` sends HID key 40 (Return); `home` and `lock` use `idb ui button HOME|LOCK`. iOS has no back button, so `back` fails with `UNSUPPORTED_ON_IOS`. `device_type` clears the focused field first with Command+A (`idb ui key 4 --command`) and Backspace (`idb ui key 42`).
 
-On a simulator, the IDB backend reads the tree with the guest reader that `idb-companion` bundles (`libexec/Resources/SimulatorFrameworkBridge-iOS`, run with `xcrun simctl spawn`; tested with idb client 1.7.8 and companion 1.7.1). It walks the tree node by node up to 100 levels, so screens deeper than the XCTest snapshot limit (about 62 levels) read in full. `raw` is then the mapped `hierarchy` as JSON. When the companion has no guest reader, or on a physical device, the backend uses `idb ui describe-all` as described below. When the guest read fails, it also uses `describe-all` and adds an `ax-tree-fallback(from=guest,…)` warning.
+On a simulator, the IDB backend reads the tree with the guest reader that `idb-companion` bundles (`libexec/Resources/SimulatorFrameworkBridge-iOS`, run with `xcrun simctl spawn`). It needs idb-companion **1.7.1 or later** (tested with idb client 1.7.8 and companion 1.7.1; upgrade with `brew upgrade idb-companion`). It walks the tree node by node up to 100 levels, so screens deeper than the XCTest snapshot limit (about 62 levels) read in full. `raw` is then the mapped `hierarchy` as JSON. Portrait only: the reader picks the frontmost app at the centre of the portrait screen.
+
+When the companion has no guest reader, or on a physical device, the backend uses `idb ui describe-all` as described below; a missing reader is reported once on stderr. When a guest read fails, the snapshot also uses `describe-all` and adds an `ax-tree-fallback(from=guest,…)` warning. A failure that every later read would repeat (`simctl` cannot start, or the reader answers `bad_request`, `reader_unavailable` or `capability_unavailable`) turns the guest reader off until the next connect and is reported on stderr. A busy app or a timed-out read is tried again on the next snapshot.
+
+Each guest read asks for the simulator's accessibility automation mode (`--automation-mode true`). This is a device-wide setting: the reader turns it on when it is off, and it stays on after the read.
 
 On the IDB backend, `SnapshotResult` reports `warnings` when the read is incomplete. `device_snapshot` prints them on a `Warnings:` line. `warnings` is absent when there are none.
 

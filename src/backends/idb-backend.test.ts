@@ -85,6 +85,9 @@ const mockSupportsComplete = vi.mocked(
   platformModule.idbSupportsCompleteDescribe,
 );
 
+// Most backends here have no guest reader, which is reported on stderr.
+vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
 describe('parseIdbHierarchy', () => {
   it('treats an empty children array on a root object as a leaf', () => {
     const result = parseIdbHierarchy(
@@ -3321,6 +3324,82 @@ describe('IdbBackend.snapshot guest reader', () => {
       ]);
     },
   );
+
+  it.each([
+    [
+      'answers bad_request',
+      JSON.stringify({
+        ok: false,
+        error: 'unsupported traversal',
+        error_kind: 'bad_request',
+      }),
+    ],
+    [
+      'answers reader_unavailable',
+      JSON.stringify({ ok: false, error_kind: 'reader_unavailable' }),
+    ],
+    ['cannot be spawned', new Error('spawn EACCES')],
+  ])(
+    'turns the guest reader off until the next connect when it %s',
+    async (_name, guest) => {
+      mockDevice(guest);
+
+      const first = await backend.snapshot();
+      const second = await backend.snapshot();
+
+      expect(guestCalls()).toHaveLength(1);
+      expect(first.warnings).toStrictEqual([
+        'ax-tree-fallback(from=guest,to=axbridge,reason=error)',
+      ]);
+      expect(second).not.toHaveProperty('warnings');
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining(
+          'The guest reader is off until the next connect',
+        ),
+      );
+
+      await backend.reconnect();
+      await backend.snapshot();
+
+      expect(guestCalls()).toHaveLength(2);
+    },
+  );
+
+  it.each([
+    [
+      'answers not responding',
+      JSON.stringify({
+        ok: false,
+        error_kind: 'application_not_responding',
+      }),
+    ],
+    ['times out without JSON', ''],
+  ])(
+    'tries the guest reader again on the next snapshot when it %s',
+    async (_name, guest) => {
+      mockDevice(guest);
+
+      await backend.snapshot();
+      await backend.snapshot();
+
+      expect(guestCalls()).toHaveLength(2);
+      expect(console.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reports a missing guest reader once on stderr', async () => {
+    mockDevice(loginRead);
+    mockAccess.mockRejectedValue(new Error('ENOENT: no such file'));
+
+    await backend.snapshot();
+    await backend.snapshot();
+
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(
+        /guest reader is unavailable \(ENOENT: no such file\)\. It needs idb-companion 1\.7\.1 or later/u,
+      ),
+    );
+  });
 
   it('names the fallback describe-all when idb cannot select an --api', async () => {
     mockSupportsApi.mockResolvedValue(false);
