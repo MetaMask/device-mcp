@@ -596,11 +596,19 @@ export class IdbBackend implements DeviceBackend {
   ): Promise<SnapshotResult> {
     const apis = await this.#describeAllApiOrder();
     // Best effort and without companion recovery: the main read handles that.
+    // Output that is not a tree counts as a failed read, so the `ax` fallback
+    // reads again instead of reusing it.
     const supplement =
       apis[0] === 'axbridge'
         ? execStrict(this.#idbPath, this.#describeAllArgs('ax'), {
             env: this.#connection.env,
-          }).catch(() => undefined)
+          })
+            .then((output) =>
+              parseIdbDescribeAll(output).format === 'invalid'
+                ? undefined
+                : output,
+            )
+            .catch(() => undefined)
         : undefined;
     const { raw, api, read, preferredError } = await this.#describeAll(
       apis,
@@ -692,7 +700,7 @@ export class IdbBackend implements DeviceBackend {
    *
    * @param apis - The `--api` values to try, in order.
    * @param supplement - The `ax` read already running, used as the `ax`
-   * fallback when it succeeded.
+   * fallback when it returned a tree.
    * @returns The raw output of the first backend that succeeds, its parsed
    * read, that backend, and the preferred backend's error when a later one
    * served the read.
@@ -1005,7 +1013,20 @@ export class IdbBackend implements DeviceBackend {
     intervalMs = 500,
   ): Promise<UIElement> {
     return pollForElement(
-      async () => this.snapshot(),
+      async () =>
+        this.snapshot().catch((error: unknown) => {
+          // One read without a tree (an app still launching) is not the end
+          // of the wait: count it as a read that did not find the element.
+          if (error instanceof InvalidAxTreeError) {
+            return {
+              platform: 'ios',
+              hierarchy: [],
+              raw: '',
+              timestamp: Date.now(),
+            };
+          }
+          throw error;
+        }),
       query,
       timeoutMs,
       intervalMs,
@@ -1573,7 +1594,8 @@ type IdbDescribeAll = {
  * children at the top level; array roots keep their tree shape.
  *
  * @param raw - The raw stdout of `idb ui describe-all`.
- * @returns The read; its hierarchy is a `raw` element when parsing fails.
+ * @returns The read; its hierarchy is a `raw` element when parsing fails
+ * (`snapshot` refuses such a read with `InvalidAxTreeError`).
  */
 export function parseIdbDescribeAll(raw: string): IdbDescribeAll {
   const invalid: IdbDescribeAll = {

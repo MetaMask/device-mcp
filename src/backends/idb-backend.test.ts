@@ -2483,6 +2483,48 @@ describe('IdbBackend.snapshot accessibility backend selection', () => {
     expect(axReads).toBe(2);
   });
 
+  it('reads ax again when the ax supplement printed no tree', async () => {
+    mockSupportsApi.mockResolvedValue(true);
+    mockChooseAxApi.mockReturnValue('axbridge');
+    const ax = JSON.stringify([{ type: 'Button', AXUniqueId: 'ax-only' }]);
+    let axReads = 0;
+    mockExecStrict.mockImplementation(async (_cmd, args) => {
+      if (args?.includes('--json')) {
+        return JSON.stringify({ os_version: '27.0' });
+      }
+      if (args?.includes('axbridge')) {
+        throw new Error('axbridge failed');
+      }
+      axReads += 1;
+      return axReads === 1 ? '' : ax;
+    });
+
+    const result = await backend.snapshot();
+
+    expect(axReads).toBe(2);
+    expect(result.raw).toBe(ax);
+    expect(result.warnings).toStrictEqual([
+      'ax-tree-fallback(from=axbridge,to=ax,reason=error)',
+    ]);
+  });
+
+  it('keeps waiting for an element after a read that printed no tree', async () => {
+    mockSupportsApi.mockResolvedValue(false);
+    mockExecStrict
+      .mockResolvedValueOnce('')
+      .mockResolvedValue(
+        JSON.stringify([{ type: 'Button', AXUniqueId: 'log-in-button' }]),
+      );
+
+    const element = await backend.waitForElement(
+      { identifier: 'log-in-button' },
+      1_000,
+      0,
+    );
+
+    expect(element.identifier).toBe('log-in-button');
+  });
+
   it('warns not-responding when axbridge does not respond and ax serves the read', async () => {
     mockSupportsApi.mockResolvedValue(true);
     mockChooseAxApi.mockReturnValue('axbridge');
