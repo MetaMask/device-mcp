@@ -9,10 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.12.0]
 
-### Uncategorized
+### Changed
 
 - feat: read the iOS tree with the idb companion's guest reader ([#74](https://github.com/MetaMask/device-mcp/pull/74))
 - ci: migrate npm publishing to v8 ([#73](https://github.com/MetaMask/device-mcp/pull/73))
+
+### Fixed
+
 - fix: only dismiss an alert that is on screen ([#72](https://github.com/MetaMask/device-mcp/pull/72))
 - fix: quote Android input text for the device shell ([#71](https://github.com/MetaMask/device-mcp/pull/71))
 - fix: mask typed text in child-process errors ([#70](https://github.com/MetaMask/device-mcp/pull/70))
