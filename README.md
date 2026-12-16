@@ -261,8 +261,8 @@ example a React Native screen with polling or an animating skeleton loader). On
 those screens the stock dump fails with `ERROR: could not get idle state.`
 
 To handle this, the ADB backend ships a small self-instrumenting helper APK
-(`dist/android/device-mcp-android-snapshot-helper-*.apk`, built during
-`prepack`). The helper captures the accessibility hierarchy **without** waiting
+(`dist/android/device-mcp-android-snapshot-helper-*.apk`, built by the release
+workflow). The helper captures the accessibility hierarchy **without** waiting
 for idle: it skips `waitForIdle` and instead retries a cheap capture until the
 foreground window's root is present, then streams the hierarchy back over
 `am instrument` as chunked base64. It is installed on demand the first time it
@@ -396,9 +396,10 @@ be installed, or use the `dump` mode.
 
 ##### Building the Android snapshot helper locally
 
-The helper APK is normally built for you by `prepack` and (for releases) in CI.
-You only need this if you are developing the helper or want the helper-based
-snapshot path to work against a local build.
+CI builds the helper APK for releases. For a local build that includes the
+helper, run `yarn build` and then build the APK as described below. Run
+`yarn pack` after both builds if you want a local tarball. To pack without the
+helper, run `yarn build` followed by `yarn pack`.
 
 Requirements: JDK 17, Android SDK with `platforms/android-36` and
 `build-tools;36.0.0` (auto-discovered from `$ANDROID_HOME` / `$ANDROID_SDK_ROOT`
