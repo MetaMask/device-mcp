@@ -1,9 +1,12 @@
 import { execFile as execFileCb, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, readFile, realpath } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
 import { IdbConnection } from './idb-connection.js';
 import { classifyIdbFailure, IdbUnavailableError } from './idb-errors.js';
+import { mapGuestElement } from './idb-guest-tree.js';
 import type {
   AppStateResult,
   DeviceBackend,
@@ -85,6 +88,55 @@ class InvalidDescribeJsonError extends Error {
   }
 }
 
+/** `idb ui describe-all` printed something that is not an accessibility tree. */
+class InvalidAxTreeError extends Error {
+  constructor(api: 'ax' | 'axbridge' | null, raw: string) {
+    super(
+      `idb ui describe-all${api ? ` --api ${api}` : ''} returned no ` +
+        `accessibility tree: ${raw.slice(0, 200)}`,
+    );
+    this.name = 'InvalidAxTreeError';
+  }
+}
+
+/**
+ * Guest `error_kind` answers that every later read on the connection would
+ * get too: a request this reader does not accept, or a reader that cannot
+ * bind its frameworks or do the read on this simulator.
+ */
+const PERMANENT_GUEST_FAILURES = new Set([
+  'bad_request',
+  'reader_unavailable',
+  'capability_unavailable',
+]);
+
+/** The companion's guest reader could not run, or answered without a tree. */
+class GuestReadError extends Error {
+  readonly kind: string | undefined;
+
+  /** Whether every later read on this connection would fail the same way. */
+  readonly permanent: boolean;
+
+  constructor(
+    kind: unknown,
+    message: unknown,
+    permanent = typeof kind === 'string' && PERMANENT_GUEST_FAILURES.has(kind),
+  ) {
+    super(
+      `Guest accessibility read failed: ${typeof message === 'string' ? message : 'no tree'}`,
+    );
+    this.name = 'GuestReadError';
+    this.kind = typeof kind === 'string' ? kind : undefined;
+    this.permanent = permanent;
+  }
+}
+
+/**
+ * The idb companion's bundled in-simulator accessibility reader, and the
+ * `simctl` that runs it.
+ */
+type GuestReader = { reader: string; simctl: string };
+
 export class IdbBackend implements DeviceBackend {
   readonly kind = 'idb' as const;
 
@@ -121,6 +173,15 @@ export class IdbBackend implements DeviceBackend {
    * format (it predates format selection).
    */
   #idbSupportsComplete = false;
+
+  /**
+   * Resolved on every connect; undefined when the companion has none, or
+   * after a read failure that every later read would repeat.
+   */
+  #guest: GuestReader | undefined;
+
+  /** Whether the missing guest reader was already reported on stderr. */
+  #guestMissingReported = false;
 
   #recordingProcess: ChildProcess | null = null;
 
@@ -217,7 +278,15 @@ export class IdbBackend implements DeviceBackend {
         this.#probed = true;
       }
       await this.#connection.connect(this.#idbPath);
-      await this.#enableSimulatorAccessibility();
+      [, this.#guest] = await Promise.all([
+        this.#enableSimulatorAccessibility(),
+        resolveGuestReader(this.#connection.executable).catch(
+          (error: unknown) => {
+            this.#reportGuestMissing(error);
+            return undefined;
+          },
+        ),
+      ]);
       this.#describeCache = undefined;
       this.#generation += 1;
       this.#connected = true;
@@ -344,6 +413,27 @@ export class IdbBackend implements DeviceBackend {
   }
 
   /**
+   * Say once on stderr (off the MCP stdio transport) that the companion has
+   * no guest reader, so a deep screen that comes back partial has a known
+   * cause.
+   *
+   * @param error - Why the guest reader was not found.
+   */
+  #reportGuestMissing(error: unknown): void {
+    if (this.#guestMissingReported) {
+      return;
+    }
+    this.#guestMissingReported = true;
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(
+      `idb snapshot: the idb-companion guest reader is unavailable (${reason}). ` +
+        'It needs idb-companion 1.7.1 or later. Snapshots use ' +
+        '`idb ui describe-all`, which cannot read screens deeper than about ' +
+        '62 levels.',
+    );
+  }
+
+  /**
    * Enable the simulator's software accessibility bridge, which `idb ui
    * describe-all` reads. React Native publishes its UI to this bridge; when
    * `ApplicationAccessibilityEnabled` is off, idb sees only native UIKit views
@@ -352,6 +442,13 @@ export class IdbBackend implements DeviceBackend {
    * test runner enables the bridge as a side effect; idb does not, so we set
    * it explicitly. The value is read when an app initializes accessibility, so
    * callers should launch/relaunch the app after connecting.
+   *
+   * The guest reader also turns on the simulator's accessibility automation
+   * mode (`--automation-mode true` on each read). Like this preference, it is
+   * a device-wide setting and stays on after the read. It is asked for on
+   * every read, not once here: iOS turns it off for the whole simulator when
+   * another accessibility client exits, and the reader only writes it when it
+   * is off.
    */
   async #enableSimulatorAccessibility(): Promise<void> {
     try {
@@ -437,11 +534,130 @@ export class IdbBackend implements DeviceBackend {
   }
 
   /**
-   * Capture the UI hierarchy. `axbridge` (iOS 18+) can report a React Native
-   * container as one unlabelled view without children (for example the
-   * MetaMask wallet home action row), so `ax` is read at the same time and
-   * its identified elements missing from the `axbridge` tree are added to it.
-   * `raw` stays the `axbridge` output.
+   * Capture the UI hierarchy. On a simulator whose idb companion bundles the
+   * guest reader, the tree is read inside the simulator with a per-node walk
+   * (`view-hierarchy`, depth 100), which has no XCTest snapshot depth limit.
+   * `raw` is then the mapped hierarchy as JSON (the guest's key order changes
+   * between reads). When the guest read fails, or is not available, the
+   * `idb ui describe-all` read below serves the snapshot; after a failed
+   * guest read it adds an `ax-tree-fallback(from=guest,…)` warning.
+   *
+   * @returns The snapshot.
+   */
+  async snapshot(): Promise<SnapshotResult> {
+    await this.ensureConnected();
+    const guest = this.#guest;
+    const screen = guest ? await this.#simulatorScreen() : undefined;
+    if (!guest || !screen) {
+      return this.#snapshotFromDescribeAll();
+    }
+    let read: { tree: Record<string, unknown>; truncated: boolean };
+    try {
+      read = await this.#guestRead(guest, screen);
+    } catch (error) {
+      if (error instanceof GuestReadError && error.permanent) {
+        // Until the next connect; a busy app or a timeout is retried instead.
+        this.#guest = undefined;
+        console.error(
+          `idb snapshot: ${error.message}. The guest reader is off until ` +
+            'the next connect; snapshots use `idb ui describe-all`.',
+        );
+      }
+      return this.#snapshotFromDescribeAll(error);
+    }
+    const hierarchy = [mapGuestElement(read.tree)];
+    this.#lastHierarchy = hierarchy;
+    return {
+      platform: 'ios',
+      hierarchy,
+      raw: JSON.stringify(hierarchy),
+      timestamp: Date.now(),
+      ...(read.truncated && {
+        warnings: [truncationWarning('guest', hierarchy)],
+      }),
+    };
+  }
+
+  /**
+   * The screen size in points when the target is a simulator (the guest
+   * reader runs only there), from the cached device description.
+   *
+   * @returns The screen size, or undefined for a physical device or an
+   * unreadable description.
+   */
+  async #simulatorScreen(): Promise<WindowSize | undefined> {
+    const info = await this.#cachedDescribe().catch(() => undefined);
+    return info?.target_type === 'simulator' ? screenPoints(info) : undefined;
+  }
+
+  /**
+   * Read the frontmost app's tree with the companion's guest reader.
+   *
+   * @param guest - The guest reader.
+   * @param screen - The screen size; the reader picks the app at its centre.
+   * @returns The tree root and whether the reader cut it.
+   * @throws When the reader cannot run or answers without a tree.
+   */
+  async #guestRead(
+    guest: GuestReader,
+    screen: WindowSize,
+  ): Promise<{ tree: Record<string, unknown>; truncated: boolean }> {
+    // `exec`, not `#execStrict`: the reader runs through `simctl`, not the
+    // companion socket, so companion recovery does not apply. On failure the
+    // reader exits 1 and still prints its JSON answer.
+    const { stdout } = await exec(
+      guest.simctl,
+      [
+        'spawn',
+        this.#udid,
+        guest.reader,
+        'accessibility',
+        'describe',
+        '--x',
+        String(Math.round(screen.width / 2)),
+        '--y',
+        String(Math.round(screen.height / 2)),
+        '--traversal',
+        'view-hierarchy',
+        '--max-depth',
+        '100',
+        '--max-nodes',
+        '5000',
+        '--automation-mode',
+        'true',
+      ],
+      { timeoutMs: 6_000 },
+    ).catch((error: unknown) => {
+      // `simctl` itself could not be started.
+      throw new GuestReadError(
+        undefined,
+        error instanceof Error ? error.message : String(error),
+        true,
+      );
+    });
+    // Not JSON: the reader was killed or timed out (`exec` reports both as
+    // exit 1), which a later read can recover from.
+    const answer = JSON.parse(stdout) as Record<string, unknown>;
+    if (
+      answer.ok !== true ||
+      typeof answer.tree !== 'object' ||
+      answer.tree === null
+    ) {
+      throw new GuestReadError(answer.error_kind, answer.error);
+    }
+    return {
+      tree: answer.tree as Record<string, unknown>,
+      truncated: answer.truncated === true,
+    };
+  }
+
+  /**
+   * Capture the UI hierarchy with `idb ui describe-all`. `axbridge` (iOS
+   * 18+) can report a React Native container as one unlabelled view without
+   * children (for example the MetaMask wallet home action row), so `ax` is
+   * read at the same time and its identified elements missing from the
+   * `axbridge` tree are added to it; when `axbridge` fails, that `ax` read
+   * serves the snapshot. `raw` stays the output of the read that served it.
    *
    * When the idb client supports it, the read uses `--format complete`, which
    * also reports whether the companion cut the tree at its size bound; a cut
@@ -449,19 +665,32 @@ export class IdbBackend implements DeviceBackend {
    * than the preferred one adds an `ax-tree-fallback` warning (both are
    * documented on `SnapshotResult.warnings`).
    *
+   * @param guestError - Why the guest read failed, when it ran.
    * @returns The snapshot.
    */
-  async snapshot(): Promise<SnapshotResult> {
-    await this.ensureConnected();
+  async #snapshotFromDescribeAll(
+    guestError?: unknown,
+  ): Promise<SnapshotResult> {
     const apis = await this.#describeAllApiOrder();
     // Best effort and without companion recovery: the main read handles that.
+    // Output that is not a tree counts as a failed read, so the `ax` fallback
+    // reads again instead of reusing it.
     const supplement =
       apis[0] === 'axbridge'
         ? execStrict(this.#idbPath, this.#describeAllArgs('ax'), {
             env: this.#connection.env,
-          }).catch(() => undefined)
+          })
+            .then((output) =>
+              parseIdbDescribeAll(output).format === 'invalid'
+                ? undefined
+                : output,
+            )
+            .catch(() => undefined)
         : undefined;
-    const { raw, api, read, preferredError } = await this.#describeAll(apis);
+    const { raw, api, read, preferredError } = await this.#describeAll(
+      apis,
+      supplement,
+    );
     let { hierarchy } = read;
     const extra = await supplement;
     if (api === 'axbridge' && extra !== undefined) {
@@ -472,7 +701,11 @@ export class IdbBackend implements DeviceBackend {
     }
     this.#lastHierarchy = hierarchy;
     const warnings: string[] = [];
-    if (apis[0] !== null && api !== null && api !== apis[0]) {
+    if (guestError !== undefined) {
+      warnings.push(
+        fallbackWarning('guest', api ?? 'describe-all', guestError),
+      );
+    } else if (apis[0] !== null && api !== null && api !== apis[0]) {
       warnings.push(fallbackWarning(apis[0], api, preferredError));
     }
     if (read.truncated) {
@@ -514,26 +747,27 @@ export class IdbBackend implements DeviceBackend {
    * again in the format used before, so the tree keeps its nesting.
    *
    * @param api - The `--api` value, or null to omit it.
+   * @param output - Output of this read already taken, instead of a new read.
    * @returns The raw output and the parsed read.
+   * @throws {InvalidAxTreeError} When the output is not a tree.
    */
   async #describeAllOnce(
     api: 'ax' | 'axbridge' | null,
+    output?: string,
   ): Promise<{ raw: string; read: IdbDescribeAll }> {
     const requestedComplete = this.#idbSupportsComplete;
-    const raw = await this.#execStrict(
-      this.#idbPath,
-      this.#describeAllArgs(api),
-    );
+    const raw =
+      output ??
+      (await this.#execStrict(this.#idbPath, this.#describeAllArgs(api)));
     const read = parseIdbDescribeAll(raw);
+    if (read.format === 'invalid') {
+      throw new InvalidAxTreeError(api, raw);
+    }
     if (!requestedComplete || read.format !== 'legacy') {
       return { raw, read };
     }
     this.#idbSupportsComplete = false;
-    const legacy = await this.#execStrict(
-      this.#idbPath,
-      this.#describeAllArgs(api),
-    );
-    return { raw: legacy, read: parseIdbDescribeAll(legacy) };
+    return this.#describeAllOnce(api);
   }
 
   /**
@@ -542,12 +776,17 @@ export class IdbBackend implements DeviceBackend {
    * snapshots working across iOS 17-26 regardless of the user's idb client.
    *
    * @param apis - The `--api` values to try, in order.
+   * @param supplement - The `ax` read already running, used as the `ax`
+   * fallback when it returned a tree.
    * @returns The raw output of the first backend that succeeds, its parsed
    * read, that backend, and the preferred backend's error when a later one
    * served the read.
    * @throws When every attempted backend fails.
    */
-  async #describeAll(apis: ('ax' | 'axbridge' | null)[]): Promise<{
+  async #describeAll(
+    apis: ('ax' | 'axbridge' | null)[],
+    supplement?: Promise<string | undefined>,
+  ): Promise<{
     raw: string;
     read: IdbDescribeAll;
     api: 'ax' | 'axbridge' | null;
@@ -557,8 +796,9 @@ export class IdbBackend implements DeviceBackend {
     let lastError: unknown;
     for (const [index, api] of apis.entries()) {
       try {
+        const output = index > 0 && api === 'ax' ? await supplement : undefined;
         return {
-          ...(await this.#describeAllOnce(api)),
+          ...(await this.#describeAllOnce(api, output)),
           api,
           ...(index > 0 && { preferredError }),
         };
@@ -850,7 +1090,20 @@ export class IdbBackend implements DeviceBackend {
     intervalMs = 500,
   ): Promise<UIElement> {
     return pollForElement(
-      async () => this.snapshot(),
+      async () =>
+        this.snapshot().catch((error: unknown) => {
+          // One read without a tree (an app still launching) is not the end
+          // of the wait: count it as a read that did not find the element.
+          if (error instanceof InvalidAxTreeError) {
+            return {
+              platform: 'ios',
+              hierarchy: [],
+              raw: '',
+              timestamp: Date.now(),
+            };
+          }
+          throw error;
+        }),
       query,
       timeoutMs,
       intervalMs,
@@ -1131,20 +1384,9 @@ export class IdbBackend implements DeviceBackend {
       }
       throw error;
     });
-    const dims = info?.screen_dimensions as
-      | {
-          width?: number;
-          height?: number;
-          // eslint-disable-next-line @typescript-eslint/naming-convention -- idb wire field
-          width_points?: number;
-          // eslint-disable-next-line @typescript-eslint/naming-convention -- idb wire field
-          height_points?: number;
-        }
-      | undefined;
-    // Gestures and accessibility frames are in logical points, while
-    // `width`/`height` are hardware pixels; prefer the point dimensions.
-    if (dims?.width_points && dims?.height_points) {
-      return { width: dims.width_points, height: dims.height_points };
+    const points = info && screenPoints(info);
+    if (points) {
+      return points;
     }
     const snap = await this.snapshot();
     if (snap.hierarchy.length > 0) {
@@ -1229,6 +1471,54 @@ export class IdbBackend implements DeviceBackend {
       this.#stoppingRecording = undefined;
     }
   }
+}
+
+/**
+ * The screen size in logical points from `idb describe --json`. Gestures and
+ * accessibility frames are in points, while `width`/`height` are hardware
+ * pixels.
+ *
+ * @param info - The device description.
+ * @returns The size, or undefined when the description has none.
+ */
+function screenPoints(info: Record<string, unknown>): WindowSize | undefined {
+  const dims = info.screen_dimensions as
+    | {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- idb wire field
+        width_points?: number;
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- idb wire field
+        height_points?: number;
+      }
+    | undefined;
+  return dims?.width_points && dims?.height_points
+    ? { width: dims.width_points, height: dims.height_points }
+    : undefined;
+}
+
+/**
+ * The guest reader bundled with the idb companion
+ * (`<keg>/libexec/Resources/SimulatorFrameworkBridge-iOS`) and the `simctl`
+ * path that spawns it.
+ *
+ * @param companion - The companion executable, as `IdbConnection` found it.
+ * @returns The reader.
+ * @throws When this companion has none (before 1.6.5 it is named
+ * `SimulatorFrameworkBridge`) or `simctl` cannot be found.
+ */
+async function resolveGuestReader(companion: string): Promise<GuestReader> {
+  const path = companion.includes('/')
+    ? companion
+    : (await execStrict('which', [companion])).trim();
+  const reader = join(
+    dirname(await realpath(path)),
+    '..',
+    'libexec',
+    'Resources',
+    'SimulatorFrameworkBridge-iOS',
+  );
+  await access(reader, constants.X_OK);
+  const simctl = (await execStrict('xcrun', ['-f', 'simctl'])).trim();
+  return { reader, simctl };
 }
 
 type Attempt<Result> = {
@@ -1377,7 +1667,8 @@ type IdbDescribeAll = {
  * children at the top level; array roots keep their tree shape.
  *
  * @param raw - The raw stdout of `idb ui describe-all`.
- * @returns The read; its hierarchy is a `raw` element when parsing fails.
+ * @returns The read; its hierarchy is a `raw` element when parsing fails
+ * (`snapshot` refuses such a read with `InvalidAxTreeError`).
  */
 export function parseIdbDescribeAll(raw: string): IdbDescribeAll {
   const invalid: IdbDescribeAll = {
@@ -1468,18 +1759,24 @@ const NOT_RESPONDING = 'did not respond to an accessibility request';
  * The `ax-tree-fallback` warning of a read served by a backend other than the
  * preferred one (format documented on `SnapshotResult.warnings`).
  *
- * @param from - The preferred `--api`.
- * @param to - The `--api` that served the read.
- * @param error - The preferred backend's error.
+ * @param from - The preferred reader: `guest` or an `--api`.
+ * @param to - The `--api` that served the read, or `describe-all` when the
+ * idb client cannot select one.
+ * @param error - The preferred reader's error.
  * @returns The warning.
  */
 function fallbackWarning(
-  from: 'ax' | 'axbridge',
-  to: 'ax' | 'axbridge',
+  from: 'guest' | 'ax' | 'axbridge',
+  to: 'describe-all' | 'ax' | 'axbridge',
   error: unknown,
 ): string {
   const text = error instanceof Error ? error.message : String(error);
-  const reason = text.includes(NOT_RESPONDING) ? 'not-responding' : 'error';
+  const reason =
+    text.includes(NOT_RESPONDING) ||
+    (error instanceof GuestReadError &&
+      error.kind === 'application_not_responding')
+      ? 'not-responding'
+      : 'error';
   return `ax-tree-fallback(from=${from},to=${to},reason=${reason})`;
 }
 
