@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0]
+
+### Changed
+
+- feat: read the iOS tree with the idb companion's guest reader ([#74](https://github.com/MetaMask/device-mcp/pull/74))
+- ci: migrate npm publishing to v8 ([#73](https://github.com/MetaMask/device-mcp/pull/73))
+
+### Fixed
+
+- fix: only dismiss an alert that is on screen ([#72](https://github.com/MetaMask/device-mcp/pull/72))
+- fix: quote Android input text for the device shell ([#71](https://github.com/MetaMask/device-mcp/pull/71))
+- fix: mask typed text in child-process errors ([#70](https://github.com/MetaMask/device-mcp/pull/70))
+
 ## [0.11.0]
 
 ### Added
@@ -147,7 +160,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `.device-session` file for attaching to existing Appium sessions or creating new ones
 - 16 MCP tools: `device_snapshot`, `device_screenshot`, `device_info`, `device_tap_element`, `device_tap_coordinates`, `device_type`, `device_swipe`, `device_long_press`, `device_wait_for`, `device_app_state`, `device_open_app`, `device_close_app`, `device_press_button`, `device_dismiss_keyboard`, `device_dismiss_alert`, `device_logs`
 
-[Unreleased]: https://github.com/MetaMask/device-mcp/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/MetaMask/device-mcp/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/MetaMask/device-mcp/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/MetaMask/device-mcp/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/MetaMask/device-mcp/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/MetaMask/device-mcp/compare/v0.8.0...v0.9.0
