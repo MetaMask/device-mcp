@@ -3,6 +3,7 @@ package io.metamask.devicemcp.snapshothelper;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.os.Bundle;
+import android.os.DeadObjectException;
 import android.util.Base64;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -224,12 +225,28 @@ public final class SnapshotInstrumentation extends Instrumentation {
           throw error;
         }
         sleepQuietly(100);
+      } catch (RuntimeException error) {
+        // finish() disconnects UiAutomation first. When the host already
+        // stopped `am instrument`, that connection is dead and disconnect()
+        // throws, which would crash the helper before it finishes.
+        if (!hasCause(error, DeadObjectException.class)) {
+          throw error;
+        }
+        break;
       }
     }
     detachUiAutomation();
     finish(android.app.Activity.RESULT_OK, result);
   }
 
+  private static boolean hasCause(Throwable error, Class<? extends Throwable> type) {
+    for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+      if (type.isInstance(cause)) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   private void detachUiAutomation() {
     try {
