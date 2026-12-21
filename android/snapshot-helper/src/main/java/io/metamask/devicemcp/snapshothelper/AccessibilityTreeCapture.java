@@ -199,6 +199,8 @@ final class AccessibilityTreeCapture {
         if (targetPackage != null && matchesPackage(root, targetPackage)) {
           stats.targetPackageMatched = true;
         }
+      } catch (BoundedCapture.CancelledException error) {
+        throw error;
       } catch (RuntimeException ignored) {
         // Windows can disappear mid-traversal; keep the rest of the snapshot.
         stats.activeWindowRootMissing |= activeWindow;

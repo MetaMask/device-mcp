@@ -71,7 +71,7 @@ public final class SnapshotInstrumentation extends Instrumentation {
           captureXml(
               waitForIdleQuietMs,
               waitForIdleTimeoutMs,
-              timeoutMs,
+              startedAtMs + timeoutMs,
               maxDepth,
               maxNodes,
               targetPackage);
@@ -113,19 +113,41 @@ public final class SnapshotInstrumentation extends Instrumentation {
     finishSafely(result);
   }
 
-  @SuppressWarnings("deprecation")
+  /**
+   * Connects and captures within one deadline, so the helper always reports a
+   * result record before the host gives up on {@code am instrument}.
+   */
   private AccessibilityTreeCapture.Result captureXml(
       long waitForIdleQuietMs,
       long waitForIdleTimeoutMs,
-      long timeoutMs,
+      long deadlineMs,
       int maxDepth,
       int maxNodes,
       String targetPackage)
-      throws TimeoutException,
-          InterruptedException,
-          BoundedUiAutomationConnection.TimeoutException,
-          AccessibilityCaptureStabilizer.IncompleteCaptureException {
-    UiAutomation automation = getConnectedUiAutomation(timeoutMs);
+      throws Exception {
+    UiAutomation automation =
+        getConnectedUiAutomation(Math.max(1, deadlineMs - System.currentTimeMillis()));
+    return BoundedCapture.run(
+        () ->
+            captureTree(
+                automation,
+                waitForIdleQuietMs,
+                waitForIdleTimeoutMs,
+                maxDepth,
+                maxNodes,
+                targetPackage),
+        deadlineMs - System.currentTimeMillis());
+  }
+
+  @SuppressWarnings("deprecation")
+  private static AccessibilityTreeCapture.Result captureTree(
+      UiAutomation automation,
+      long waitForIdleQuietMs,
+      long waitForIdleTimeoutMs,
+      int maxDepth,
+      int maxNodes,
+      String targetPackage)
+      throws InterruptedException, AccessibilityCaptureStabilizer.IncompleteCaptureException {
     AccessibilityTreeCapture.enableInteractiveWindowRetrieval(automation);
 
     if (waitForIdleTimeoutMs > 0) {
@@ -207,6 +229,7 @@ public final class SnapshotInstrumentation extends Instrumentation {
     detachUiAutomation();
     finish(android.app.Activity.RESULT_OK, result);
   }
+
 
   private void detachUiAutomation() {
     try {
