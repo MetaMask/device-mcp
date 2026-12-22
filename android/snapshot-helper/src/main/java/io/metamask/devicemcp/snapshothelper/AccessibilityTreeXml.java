@@ -85,6 +85,7 @@ final class AccessibilityTreeXml {
       int maxNodes,
       Stats stats,
       WindowMetadata windowMetadata) {
+    BoundedCapture.throwIfCancelled();
     if (stats.nodeCount >= maxNodes) {
       stats.truncated = true;
       return;

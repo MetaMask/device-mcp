@@ -3,6 +3,7 @@ package io.metamask.devicemcp.snapshothelper;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.os.Bundle;
+import android.os.DeadObjectException;
 import android.util.Base64;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -71,7 +72,7 @@ public final class SnapshotInstrumentation extends Instrumentation {
           captureXml(
               waitForIdleQuietMs,
               waitForIdleTimeoutMs,
-              timeoutMs,
+              startedAtMs + timeoutMs,
               maxDepth,
               maxNodes,
               targetPackage);
@@ -113,19 +114,41 @@ public final class SnapshotInstrumentation extends Instrumentation {
     finishSafely(result);
   }
 
-  @SuppressWarnings("deprecation")
+  /**
+   * Connects and captures within one deadline, so the helper always reports a
+   * result record before the host gives up on {@code am instrument}.
+   */
   private AccessibilityTreeCapture.Result captureXml(
       long waitForIdleQuietMs,
       long waitForIdleTimeoutMs,
-      long timeoutMs,
+      long deadlineMs,
       int maxDepth,
       int maxNodes,
       String targetPackage)
-      throws TimeoutException,
-          InterruptedException,
-          BoundedUiAutomationConnection.TimeoutException,
-          AccessibilityCaptureStabilizer.IncompleteCaptureException {
-    UiAutomation automation = getConnectedUiAutomation(timeoutMs);
+      throws Exception {
+    UiAutomation automation =
+        getConnectedUiAutomation(Math.max(1, deadlineMs - System.currentTimeMillis()));
+    return BoundedCapture.run(
+        () ->
+            captureTree(
+                automation,
+                waitForIdleQuietMs,
+                waitForIdleTimeoutMs,
+                maxDepth,
+                maxNodes,
+                targetPackage),
+        deadlineMs - System.currentTimeMillis());
+  }
+
+  @SuppressWarnings("deprecation")
+  private static AccessibilityTreeCapture.Result captureTree(
+      UiAutomation automation,
+      long waitForIdleQuietMs,
+      long waitForIdleTimeoutMs,
+      int maxDepth,
+      int maxNodes,
+      String targetPackage)
+      throws InterruptedException, AccessibilityCaptureStabilizer.IncompleteCaptureException {
     AccessibilityTreeCapture.enableInteractiveWindowRetrieval(automation);
 
     if (waitForIdleTimeoutMs > 0) {
@@ -202,10 +225,27 @@ public final class SnapshotInstrumentation extends Instrumentation {
           throw error;
         }
         sleepQuietly(100);
+      } catch (RuntimeException error) {
+        // finish() disconnects UiAutomation first. When the host already
+        // stopped `am instrument`, that connection is dead and disconnect()
+        // throws, which would crash the helper before it finishes.
+        if (!hasCause(error, DeadObjectException.class)) {
+          throw error;
+        }
+        break;
       }
     }
     detachUiAutomation();
     finish(android.app.Activity.RESULT_OK, result);
+  }
+
+  private static boolean hasCause(Throwable error, Class<? extends Throwable> type) {
+    for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+      if (type.isInstance(cause)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void detachUiAutomation() {
